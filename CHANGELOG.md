@@ -1,3 +1,18 @@
+## 0.16.0 (2026-10-06)
+
+### 🚀 Features
+
+- **catalog:** group skills by category folder ([0ce2b5e](https://github.com/Aliendreamer/ai.skills/commit/0ce2b5e))
+- **skills:** port clear-git and generalize cleargit.sh ([01c9a91](https://github.com/Aliendreamer/ai.skills/commit/01c9a91))
+
+### 🩹 Fixes
+
+- **clear-git:** make the Azure DevOps MCP optional ([df04bf7](https://github.com/Aliendreamer/ai.skills/commit/df04bf7))
+
+### ❤️ Thank You
+
+- Teodor
+
 ## 0.15.0 (2026-09-22)
 
 This was a version bump only, there were no code changes.
