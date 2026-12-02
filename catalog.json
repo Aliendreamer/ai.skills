@@ -320,14 +320,14 @@
         "gemini",
         "copilot"
       ],
-      "version": "0.2.0",
+      "version": "0.3.0",
       "appPattern": "dotnet-backend",
       "path": "prompts/dotnet-webapi"
     },
     {
       "id": "fe-ssr-tanstack",
       "type": "prompt",
-      "description": "Build a TanStack Start SSR frontend that acts as the BFF — proxies the OIDC/auth dance and fetches page data server-to-server from an internal API, so the browser only ever talks to the app origin (no API host or token in the client).",
+      "description": "Build a TanStack Start SSR frontend that acts as the BFF — fetches page data server-to-server from an internal API through server functions, while the edge routes auth straight to that API, so the browser only ever talks to the app origin (no API host or token in the client).",
       "tags": [
         "frontend",
         "tanstack",
@@ -343,7 +343,7 @@
         "gemini",
         "copilot"
       ],
-      "version": "0.2.0",
+      "version": "0.3.0",
       "appPattern": "fe-ssr-tanstack",
       "path": "prompts/fe-ssr-tanstack"
     },
@@ -477,7 +477,7 @@
         "codex",
         "copilot"
       ],
-      "version": "0.1.0",
+      "version": "0.2.0",
       "appPattern": "nx-monorepo",
       "path": "prompts/nx-monorepo"
     },
@@ -547,6 +547,35 @@
       "version": "0.6.0",
       "category": "workflow",
       "path": "skills/workflow/setup-flow"
+    },
+    {
+      "id": "setup-git-credentials",
+      "type": "skill",
+      "description": "Use when the user wants Git to stop using a PAT in the remote URL or a plain-text credential store, wants Git Credential Manager (GCM) with OAuth for GitHub, GitLab or Azure DevOps on Ubuntu/Debian or WSL2, or sees 'cannot persist Microsoft authentication token cache securely' / 'using plain-text fallback token cache'. Asks whether this is WSL, which Git hosts and which parts to set up, checks what is already done, sets git config itself after confirmation and hands every sudo or interactive step (apt, gpg, pass init, secret-tool, first sign-in) to the user. Bundles gcm-keyring-session.sh to start or reuse a D-Bus + GNOME Keyring session without systemd. Trigger terms - git credentials, PAT in URL, token in remote, git credential manager, gcm, github auth, gitlab auth, azure devops auth, pass, gpg store, secret service, gnome keyring, msal token cache, wsl git auth.",
+      "tags": [
+        "git",
+        "credentials",
+        "gcm",
+        "oauth",
+        "github",
+        "gitlab",
+        "azure-devops",
+        "gpg",
+        "pass",
+        "keyring",
+        "wsl",
+        "security"
+      ],
+      "agents": [
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot"
+      ],
+      "version": "0.1.0",
+      "category": "workflow",
+      "path": "skills/workflow/setup-git-credentials"
     },
     {
       "id": "skill-optimizer",
