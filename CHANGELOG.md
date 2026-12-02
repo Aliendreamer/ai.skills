@@ -1,3 +1,14 @@
+## 0.19.0 (2026-12-02)
+
+### 🚀 Features
+
+- **prompts:** fold the first monorepo build's simplifications into the build prompts ([ad259bb](https://github.com/Aliendreamer/ai.skills/commit/ad259bb))
+- **skills:** add setup-git-credentials skill ([a633c99](https://github.com/Aliendreamer/ai.skills/commit/a633c99))
+
+### ❤️ Thank You
+
+- Teodor
+
 ## 0.18.0 (2026-10-06)
 
 This was a version bump only, there were no code changes.
