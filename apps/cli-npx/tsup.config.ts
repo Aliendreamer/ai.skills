@@ -7,7 +7,7 @@ export default defineConfig({
   format: ['cjs'],
   outExtension: () => ({ js: '.cjs' }),
   platform: 'node',
-  target: 'node20',
+  target: 'node24',
   bundle: true,
   // Bundle everything (workspace libs + third-party) into one self-contained file,
   // so the published package has no runtime dependencies and `npx` is one fast download.

@@ -13,6 +13,21 @@
     <RootNamespace>AiSkills.Cli</RootNamespace>
   </PropertyGroup>
 
+  <PropertyGroup Label="NuGet package metadata">
+    <Authors>Aliendreamer</Authors>
+    <Description>Install AI agent skills and prompts from the ai.skills store into Claude Code, Codex, Cursor, Copilot and Gemini.</Description>
+    <PackageTags>ai;agent;skills;prompts;claude-code;codex;cursor;copilot;gemini;cli;dotnet-tool</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Aliendreamer/ai.skills</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Aliendreamer/ai.skills.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Spectre.Console" Version="0.57.0" />
     <PackageReference Include="Spectre.Console.Cli" Version="0.55.0" />

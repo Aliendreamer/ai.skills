@@ -2,6 +2,32 @@
   "name": "@aliendreamer/ai-skills",
   "version": "0.19.0",
   "description": "Install AI agent skills and prompts from the ai.skills store",
+  "keywords": [
+    "ai",
+    "agent",
+    "skills",
+    "prompts",
+    "claude-code",
+    "codex",
+    "cursor",
+    "copilot",
+    "gemini",
+    "cli"
+  ],
+  "homepage": "https://github.com/Aliendreamer/ai.skills#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aliendreamer/ai.skills.git",
+    "directory": "apps/cli-npx"
+  },
+  "bugs": {
+    "url": "https://github.com/Aliendreamer/ai.skills/issues"
+  },
+  "license": "MIT",
+  "author": "Aliendreamer",
+  "engines": {
+    "node": ">=24"
+  },
   "type": "module",
   "bin": {
     "ai-skills": "dist/main.cjs"
