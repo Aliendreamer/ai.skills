@@ -1,3 +1,13 @@
+## 0.19.1 (2026-12-04)
+
+### 🩹 Fixes
+
+- **packaging:** add READMEs and metadata to npm and NuGet packages; target Node 24 ([e6e8475](https://github.com/Aliendreamer/ai.skills/commit/e6e8475))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 0.19.0 (2026-12-02)
 
 ### 🚀 Features
