@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import semver from 'semver';
+import { listSkills } from './scan.js';
 import {
   AGENTS,
   ITEM_TYPES,
@@ -66,5 +67,29 @@ export function validateCatalog(catalog: Catalog, root?: string): Violation[] {
     }
   }
 
+  return violations;
+}
+
+/** Catalog fields a skill must keep under `metadata`, never at the top level of `SKILL.md`. */
+const SKILL_METADATA_KEYS = ['type', 'tags', 'agents', 'version', 'author'] as const;
+
+/**
+ * Check every `skills/<category>/<id>/SKILL.md` under `root` against the Agent Skills frontmatter shape:
+ * catalog fields belong under `metadata`. Returns one violation per offending file.
+ */
+export function validateSkillFrontmatter(root: string): Violation[] {
+  const violations: Violation[] = [];
+  for (const { path, data } of listSkills(root)) {
+    if (!data.metadata || typeof data.metadata !== 'object') {
+      violations.push({ path: `${path}/SKILL.md`, message: 'missing metadata map (type, tags, agents, version)' });
+    }
+    const misplaced = SKILL_METADATA_KEYS.filter((key) => key in data);
+    if (misplaced.length > 0) {
+      violations.push({
+        path: `${path}/SKILL.md`,
+        message: `catalog fields must sit under metadata, not at the top level: ${misplaced.join(', ')}`,
+      });
+    }
+  }
   return violations;
 }

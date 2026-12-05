@@ -1,0 +1,231 @@
+{
+  "name": "ai-skills",
+  "owner": {
+    "name": "Aliendreamer",
+    "url": "https://github.com/Aliendreamer"
+  },
+  "metadata": {
+    "description": "Agent Skills for Claude Code, grouped by category. Also installable via npx or dotnet tool."
+  },
+  "plugins": [
+    {
+      "name": "workflow",
+      "source": "./",
+      "description": "How work gets done: build cycle, git hygiene, conventional commits, Azure DevOps time logs.",
+      "author": {
+        "name": "Aliendreamer"
+      },
+      "homepage": "https://github.com/Aliendreamer/ai.skills#readme",
+      "repository": "https://github.com/Aliendreamer/ai.skills",
+      "license": "MIT",
+      "keywords": [
+        "activity",
+        "ado",
+        "agent-config",
+        "audit",
+        "azure-devops",
+        "branches",
+        "check",
+        "cleanup",
+        "commits",
+        "complexity",
+        "compliance",
+        "conventions",
+        "credentials",
+        "daily",
+        "developer-flow",
+        "estimate",
+        "feature",
+        "gcm",
+        "git",
+        "github",
+        "gitlab",
+        "gpg",
+        "intake",
+        "keyring",
+        "mcp",
+        "oauth",
+        "onboarding",
+        "original-estimate",
+        "pass",
+        "prune",
+        "pull-requests",
+        "quality",
+        "review",
+        "security",
+        "serena",
+        "settings",
+        "setup",
+        "sizing",
+        "sprint",
+        "story-points",
+        "task",
+        "tdd",
+        "ticket",
+        "time-log",
+        "velocity",
+        "work-item",
+        "workflow",
+        "wsl"
+      ],
+      "category": "workflow",
+      "strict": false,
+      "skills": [
+        "./skills/workflow/azure-devops-workflow",
+        "./skills/workflow/clear-git",
+        "./skills/workflow/complexity-sizing",
+        "./skills/workflow/conventional-commits",
+        "./skills/workflow/daily-activity-log",
+        "./skills/workflow/daily-log-check",
+        "./skills/workflow/developer-flow",
+        "./skills/workflow/setup-flow",
+        "./skills/workflow/setup-git-credentials"
+      ]
+    },
+    {
+      "name": "frontend",
+      "source": "./",
+      "description": "UI, TV and React: D-pad focus audits, TV compatibility, semantic HTML, useEffect guard.",
+      "author": {
+        "name": "Aliendreamer"
+      },
+      "homepage": "https://github.com/Aliendreamer/ai.skills#readme",
+      "repository": "https://github.com/Aliendreamer/ai.skills",
+      "license": "MIT",
+      "keywords": [
+        "accessibility",
+        "audit",
+        "chromium",
+        "compatibility",
+        "design",
+        "focus",
+        "hooks",
+        "html",
+        "norigin",
+        "quality",
+        "react",
+        "react-dev",
+        "review",
+        "scaffold",
+        "smarttv",
+        "tizen",
+        "ui",
+        "webos"
+      ],
+      "category": "frontend",
+      "strict": false,
+      "skills": [
+        "./skills/frontend/audit-tv-focus",
+        "./skills/frontend/compact-tv-check",
+        "./skills/frontend/design-review",
+        "./skills/frontend/norigin-focus",
+        "./skills/frontend/scaffold-tv-screen",
+        "./skills/frontend/semantic-html-audit",
+        "./skills/frontend/use-effect-guard"
+      ]
+    },
+    {
+      "name": "dependencies",
+      "source": "./",
+      "description": "Packages and workspace structure: exact version pins, circular imports, monorepo hygiene.",
+      "author": {
+        "name": "Aliendreamer"
+      },
+      "homepage": "https://github.com/Aliendreamer/ai.skills#readme",
+      "repository": "https://github.com/Aliendreamer/ai.skills",
+      "license": "MIT",
+      "keywords": [
+        "architecture",
+        "audit",
+        "dependencies",
+        "dotnet",
+        "imports",
+        "monorepo",
+        "npm",
+        "nx",
+        "pnpm",
+        "quality",
+        "react-dev",
+        "release",
+        "retrofit",
+        "tooling",
+        "versioning",
+        "workspace"
+      ],
+      "category": "dependencies",
+      "strict": false,
+      "skills": [
+        "./skills/dependencies/audit-package-version",
+        "./skills/dependencies/circular-check",
+        "./skills/dependencies/monorepo-hygiene"
+      ]
+    },
+    {
+      "name": "quality",
+      "source": "./",
+      "description": "Audits and lint gates: web security, deprecated GraphQL usage, markdown quality.",
+      "author": {
+        "name": "Aliendreamer"
+      },
+      "homepage": "https://github.com/Aliendreamer/ai.skills#readme",
+      "repository": "https://github.com/Aliendreamer/ai.skills",
+      "license": "MIT",
+      "keywords": [
+        "audit",
+        "documentation",
+        "dotnet",
+        "graphql",
+        "linting",
+        "markdown",
+        "quality",
+        "schema",
+        "security",
+        "smarttv",
+        "web"
+      ],
+      "category": "quality",
+      "strict": false,
+      "skills": [
+        "./skills/quality/graphql-audit",
+        "./skills/quality/md-files-audit",
+        "./skills/quality/web-security-audit"
+      ]
+    },
+    {
+      "name": "agent-setup",
+      "source": "./",
+      "description": "Configuring the agents themselves: Claude Code hardening, context hooks, skill tuning.",
+      "author": {
+        "name": "Aliendreamer"
+      },
+      "homepage": "https://github.com/Aliendreamer/ai.skills#readme",
+      "repository": "https://github.com/Aliendreamer/ai.skills",
+      "license": "MIT",
+      "keywords": [
+        "activation",
+        "audit",
+        "benchmarking",
+        "claude-code",
+        "configuration",
+        "context",
+        "hooks",
+        "optimization",
+        "performance",
+        "prompt-engineering",
+        "regressions",
+        "security",
+        "settings",
+        "setup",
+        "skills",
+        "tokens"
+      ],
+      "category": "agent-setup",
+      "strict": false,
+      "skills": [
+        "./skills/agent-setup/context-hooks",
+        "./skills/agent-setup/llm-setup-audit",
+        "./skills/agent-setup/skill-optimizer"
+      ]
+    }
+  ]
+}

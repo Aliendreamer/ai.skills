@@ -16,7 +16,8 @@
   <PropertyGroup Label="NuGet package metadata">
     <Authors>Aliendreamer</Authors>
     <Description>Install AI agent skills and prompts from the ai.skills store into Claude Code, Codex, Cursor, Copilot and Gemini.</Description>
-    <PackageTags>ai;agent;skills;prompts;claude-code;codex;cursor;copilot;gemini;cli;dotnet-tool</PackageTags>
+    <PackageTags>ai;agent;skills;agent-skills;prompts;claude;claude-code;anthropic;codex;cursor;copilot;gemini;cli;dotnet-tool</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/Aliendreamer/ai.skills</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Aliendreamer/ai.skills.git</RepositoryUrl>
@@ -26,6 +27,7 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\..\assets\icon.png" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

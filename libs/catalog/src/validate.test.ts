@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { validateCatalog } from './validate.js';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { validateCatalog, validateSkillFrontmatter } from './validate.js';
 import type { CatalogEntry } from './types.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -115,5 +117,37 @@ describe('validateCatalog', () => {
 
   it('skips path existence when no root is given', () => {
     expect(validateCatalog({ entries: [skill({ path: 'skills/workflow/missing' })] })).toEqual([]);
+  });
+});
+
+describe('validateSkillFrontmatter', () => {
+  it('accepts skills that keep catalog fields under metadata', () => {
+    expect(validateSkillFrontmatter(sampleRoot)).toEqual([]);
+  });
+
+  it('names the file and the catalog keys left at the top level', () => {
+    const root = mkdtempSync(join(tmpdir(), 'catalog-flat-'));
+    const dir = join(root, 'skills', 'workflow', 'flat-skill');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'SKILL.md'),
+      '---\nname: flat-skill\ndescription: d\ntags: [x]\nversion: 0.1.0\nmetadata:\n  type: skill\n---\n',
+    );
+    expect(validateSkillFrontmatter(root)).toEqual([
+      {
+        path: 'skills/workflow/flat-skill/SKILL.md',
+        message: 'catalog fields must sit under metadata, not at the top level: tags, version',
+      },
+    ]);
+  });
+
+  it('names a skill that has no metadata map', () => {
+    const root = mkdtempSync(join(tmpdir(), 'catalog-nometa-'));
+    const dir = join(root, 'skills', 'quality', 'bare-skill');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'SKILL.md'), '---\nname: bare-skill\ndescription: d\n---\n');
+    expect(validateSkillFrontmatter(root)).toEqual([
+      { path: 'skills/quality/bare-skill/SKILL.md', message: 'missing metadata map (type, tags, agents, version)' },
+    ]);
   });
 });

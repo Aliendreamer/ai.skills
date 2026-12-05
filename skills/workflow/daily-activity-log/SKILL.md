@@ -4,13 +4,14 @@ description:
   'Use at end of day to file the Azure DevOps time-log Tasks — one closed Task per Activity worked that day, Original
   Estimate in decimal hours, parented to the current sprint''s Feature. Fires on "log my day", "fill my tasks", "close
   my daily tasks", "I had 2h meetings and 4h development". Org and project come from configuration.'
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [azure-devops, ado, task, activity, time-log, daily, original-estimate, sprint, feature]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
-author: Aliendreamer
+metadata:
+  type: skill
+  tags: [azure-devops, ado, task, activity, time-log, daily, original-estimate, sprint, feature]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.1.0
+  author: Aliendreamer
 ---
 
 # Daily Activity Log

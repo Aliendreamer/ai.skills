@@ -1,13 +1,14 @@
 ---
 name: setup-git-credentials
 description: "Use when the user wants Git to stop using a PAT in the remote URL or a plain-text credential store, wants Git Credential Manager (GCM) with OAuth for GitHub, GitLab or Azure DevOps on Ubuntu/Debian or WSL2, or sees 'cannot persist Microsoft authentication token cache securely' / 'using plain-text fallback token cache'. Asks whether this is WSL, which Git hosts and which parts to set up, checks what is already done, sets git config itself after confirmation and hands every sudo or interactive step (apt, gpg, pass init, secret-tool, first sign-in) to the user. Bundles gcm-keyring-session.sh to start or reuse a D-Bus + GNOME Keyring session without systemd. Trigger terms - git credentials, PAT in URL, token in remote, git credential manager, gcm, github auth, gitlab auth, azure devops auth, pass, gpg store, secret service, gnome keyring, msal token cache, wsl git auth."
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [git, credentials, gcm, oauth, github, gitlab, azure-devops, gpg, pass, keyring, wsl, security]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
-author: Aliendreamer
+metadata:
+  type: skill
+  tags: [git, credentials, gcm, oauth, github, gitlab, azure-devops, gpg, pass, keyring, wsl, security]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.1.0
+  author: Aliendreamer
 ---
 
 # Setup Git Credentials

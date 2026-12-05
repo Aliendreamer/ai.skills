@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import matter from 'gray-matter';
+import { listSkills, readItem, subdirs, type Frontmatter } from './scan.js';
 import type { Agent, Catalog, CatalogEntry, ItemType, SkillCategory } from './types.js';
 
 function asStringArray(value: unknown): string[] {
@@ -27,17 +26,13 @@ function toEntry(data: Record<string, unknown>, path: string, category?: string)
   return entry;
 }
 
-/** Sub-directories of `dir`, by name; empty when `dir` does not exist. */
-function subdirs(dir: string): string[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).filter((name) => statSync(join(dir, name)).isDirectory());
-}
-
-/** Read the frontmatter of `<root>/<path>/<file>`, or undefined when the item file is absent. */
-function readItem(root: string, path: string, file: string): Record<string, unknown> | undefined {
-  const mdPath = join(root, path, file);
-  if (!existsSync(mdPath)) return undefined;
-  return matter(readFileSync(mdPath, 'utf8')).data as Record<string, unknown>;
+/**
+ * Catalog fields of a skill: `name` and `description` from the top level, the rest from `metadata`
+ * (Agent Skills spec). Top-level copies of catalog fields are ignored; `validateSkillFrontmatter` reports them.
+ */
+function skillFields(data: Frontmatter): Frontmatter {
+  const meta = data.metadata && typeof data.metadata === 'object' ? data.metadata : {};
+  return { ...meta, name: data.name, description: data.description };
 }
 
 /**
@@ -47,17 +42,8 @@ function readItem(root: string, path: string, file: string): Record<string, unkn
 export function generateCatalog(root: string): Catalog {
   const entries: CatalogEntry[] = [];
 
-  for (const category of subdirs(join(root, 'skills'))) {
-    if (existsSync(join(root, 'skills', category, 'SKILL.md'))) {
-      throw new Error(
-        `skills/${category} has a SKILL.md but is not inside a category folder - move it to skills/<category>/${category}`,
-      );
-    }
-    for (const id of subdirs(join(root, 'skills', category))) {
-      const path = `skills/${category}/${id}`;
-      const data = readItem(root, path, 'SKILL.md');
-      if (data) entries.push(toEntry(data, path, category));
-    }
+  for (const { category, path, data } of listSkills(root)) {
+    entries.push(toEntry(skillFields(data), path, category));
   }
 
   for (const id of subdirs(join(root, 'prompts'))) {

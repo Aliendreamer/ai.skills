@@ -6,13 +6,14 @@ description:
   context cost, or setting benchmark/release gates for skills. Trigger terms: skill optimization, activation gap,
   benchmark skill, with/without skill delta, regression, context budget, prompt salience. Third-party skill by
   Matteo Collina (MIT); depends on its rules/ files, so it reaches folder-based agents only.'
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [skills, optimization, benchmarking, activation, regressions, prompt-engineering]
-agents: [claude, codex, gemini, copilot]
-version: 0.1.0
-author: Matteo Collina
+metadata:
+  type: skill
+  tags: [skills, optimization, benchmarking, activation, regressions, prompt-engineering]
+  agents: [claude, codex, gemini, copilot]
+  version: 0.1.0
+  author: Matteo Collina
 ---
 
 # Skill Optimizer

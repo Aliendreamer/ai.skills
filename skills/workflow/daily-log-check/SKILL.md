@@ -5,13 +5,14 @@ description:
   reports tickets, hours and activities per person against the headcount you give. Fires on "did everyone log
   yesterday", "check web 4 mobile 3", "who is missing for 8.09", "daily log check". Read-only. Org and project come
   from configuration.'
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [azure-devops, ado, task, activity, time-log, daily, compliance, check, audit]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
-author: Aliendreamer
+metadata:
+  type: skill
+  tags: [azure-devops, ado, task, activity, time-log, daily, compliance, check, audit]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.1.0
+  author: Aliendreamer
 ---
 
 # Daily Log Check

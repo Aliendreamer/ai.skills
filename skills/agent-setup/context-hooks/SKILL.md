@@ -5,13 +5,14 @@ description:
   guidance stops accumulating in the conversation. Use when hooks are re-injecting the same text every turn, when
   token usage grows with session length, or when setting up a repo''s hooks for the first time. Requires jq at
   runtime. Ships shell scripts, so it reaches folder-based agents only — cursor gets this guidance without the kit.'
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [hooks, context, tokens, claude-code, settings, setup, performance]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
-author: Aliendreamer
+metadata:
+  type: skill
+  tags: [hooks, context, tokens, claude-code, settings, setup, performance]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.1.0
+  author: Aliendreamer
 ---
 
 # Context Hooks

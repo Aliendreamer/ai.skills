@@ -6,13 +6,14 @@ description:
   when a repo predates the skeleton, when CI is slower than it should be, when releases are manual, or when onboarding
   a repo someone else set up. Read-only until you approve each change. Covers workspace tooling only; setup-flow owns
   the agent instruction file and .claude/settings.json.'
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [monorepo, nx, pnpm, audit, tooling, release, workspace, retrofit]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
-author: Aliendreamer
+metadata:
+  type: skill
+  tags: [monorepo, nx, pnpm, audit, tooling, release, workspace, retrofit]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.1.0
+  author: Aliendreamer
 ---
 
 # Monorepo Hygiene

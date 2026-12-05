@@ -4,12 +4,13 @@ description:
   "Use when reviewing or hardening Claude Code agent configuration (.claude/settings.json / settings.local.json) —
   before committing config changes or onboarding a repo. Covers permissions, sandbox, hooks, MCP servers, plugins,
   committed secrets, and secrets-file gitignore. For application/infra security use web-security-audit."
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [security, audit, claude-code, configuration]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
+metadata:
+  type: skill
+  tags: [security, audit, claude-code, configuration]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.1.0
 ---
 
 # Agent Setup Audit (.claude/settings.json)

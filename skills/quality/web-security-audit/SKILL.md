@@ -5,12 +5,13 @@ description:
   especially after touching auth, cookies, CORS, OIDC, endpoints, secrets/.env, dependencies, or reverse-proxy/compose.
   Built for BFF cookie-session apps (.NET + TanStack + Keycloak behind a proxy) but the checks generalize. For the
   Claude Code agent config itself (settings.json permissions/sandbox/hooks), use llm-setup-audit instead."
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [security, audit, web, dotnet]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
+metadata:
+  type: skill
+  tags: [security, audit, web, dotnet]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.1.0
 ---
 
 # Security Audit (application / repo)

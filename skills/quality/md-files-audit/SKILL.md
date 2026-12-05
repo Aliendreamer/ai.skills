@@ -3,12 +3,13 @@ name: md-files-audit
 description: "Use when auditing markdown files for formatting and style compliance — after adding or editing
   .md files, when a lint gate fails, or when setting up markdownlint-cli2 in a new repo. Covers config setup,
   key rule explanations, running the linter, auto-fix, and per-violation guidance."
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [quality, audit, markdown, linting, documentation]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
+metadata:
+  type: skill
+  tags: [quality, audit, markdown, linting, documentation]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.1.0
 ---
 
 # Markdown Files Audit

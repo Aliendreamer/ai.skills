@@ -1,13 +1,14 @@
 ---
 name: clear-git
 description: "Use when the user wants to clean up, prune or delete old git branches, locally and on the remote. Asks which branches or glob patterns are never deleted, fetches the open pull requests (gh, glab, az or the azure-devops MCP when available, else asks) into a keep file, and runs the bundled cleargit.sh as a dry run. Never deletes anything itself. Trigger terms - clear git, clean branches, prune branches, delete old branches, cleargit."
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [git, branches, cleanup, prune, pull-requests, azure-devops, github, gitlab]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
-author: Aliendreamer
+metadata:
+  type: skill
+  tags: [git, branches, cleanup, prune, pull-requests, azure-devops, github, gitlab]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.1.0
+  author: Aliendreamer
 ---
 
 # Clear Git

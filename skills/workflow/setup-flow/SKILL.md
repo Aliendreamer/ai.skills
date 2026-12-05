@@ -9,13 +9,14 @@ description:
   replaces earlier inline hooks rather than adding to them. Also writes .vscode/settings.json to hide the
   empty shell dotfiles an agent sandbox leaves in the repo root. Use when setting up a new repo,
   switching agents, or refreshing the workflow rules."
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [setup, onboarding, workflow, agent-config, developer-flow, serena, settings]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.6.0
-author: Aliendreamer
+metadata:
+  type: skill
+  tags: [setup, onboarding, workflow, agent-config, developer-flow, serena, settings]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.6.0
+  author: Aliendreamer
 ---
 
 # Setup Flow

@@ -4,13 +4,14 @@ description:
   'Use when sizing or checking an Azure DevOps work item — Story Points must be derived from the Complexity field,
   never estimated freehand. Fires on "size this ticket", "what SP", "is the SP right", "check complexity", "backfill
   story points", or whenever a ticket''s Complexity/SP pair is read. Org and project come from configuration.'
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [azure-devops, ado, complexity, story-points, sizing, estimate, velocity, work-item]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
-author: Aliendreamer
+metadata:
+  type: skill
+  tags: [azure-devops, ado, complexity, story-points, sizing, estimate, velocity, work-item]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.1.0
+  author: Aliendreamer
 ---
 
 # Complexity Sizing

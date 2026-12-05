@@ -4,13 +4,14 @@ description:
   "Use when starting, implementing, or completing any feature, change, or fix in any software project — at feature
   start, before writing code, and before claiming a change is done, fixed, working, or green. A strict ordered flow
   with a gate per phase; stack-agnostic and repo-agnostic (OpenSpec optional, gates discovered)."
-type: skill
 disable-model-invocation: false
 user-invocable: true
-tags: [workflow, tdd, quality, review]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.4.0
-author: Aliendreamer
+metadata:
+  type: skill
+  tags: [workflow, tdd, quality, review]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.4.0
+  author: Aliendreamer
 ---
 
 # Dev Flow

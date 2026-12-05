@@ -3,12 +3,59 @@
 [![npm](https://img.shields.io/npm/v/@aliendreamer/ai-skills)](https://www.npmjs.com/package/@aliendreamer/ai-skills)
 [![NuGet](https://img.shields.io/nuget/v/AiSkills.Cli)](https://www.nuget.org/packages/AiSkills.Cli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Claude Code plugin marketplace](https://img.shields.io/badge/Claude_Code-plugin_marketplace-d97757)](#claude-code-plugin-marketplace)
+[![Agent Skills](https://img.shields.io/badge/Agent_Skills-npx_skills_add-4f46e5)](#npx-skills)
 
 A store for **AI agent skills and app-pattern starter prompts**, with one-command installers for
-Claude Code, Codex, Cursor, Copilot, and Gemini — via `npx` (Node) or a `dotnet tool` (.NET).
+Claude Code, Codex, Cursor, Copilot, and Gemini — via `npx` (Node) or a `dotnet tool` (.NET), or
+straight from Claude Code's plugin marketplace.
 
 The Git repo **is** the store: a generated `catalog.json` lists every item, and the CLIs fetch
 content straight from GitHub — no clone required.
+
+## Install skills without a CLI
+
+### Claude Code plugin marketplace
+
+The repo is a Claude Code plugin marketplace named `ai-skills`, with one plugin per skill category:
+
+| plugin | what it holds |
+| --- | --- |
+| `workflow` | build cycle, git hygiene, conventional commits, Azure DevOps time logs |
+| `frontend` | TV D-pad focus audits, TV compatibility, semantic HTML, `useEffect` guard |
+| `dependencies` | exact version pins, circular imports, monorepo hygiene |
+| `quality` | web security, deprecated GraphQL usage, markdown quality |
+| `agent-setup` | Claude Code hardening, context hooks, skill tuning |
+
+Inside Claude Code (2.1.275 or later), install a category in one step:
+
+```text
+/plugin install workflow --marketplace Aliendreamer/ai.skills
+/plugin install frontend --marketplace Aliendreamer/ai.skills
+/plugin install dependencies --marketplace Aliendreamer/ai.skills
+/plugin install quality --marketplace Aliendreamer/ai.skills
+/plugin install agent-setup --marketplace Aliendreamer/ai.skills
+```
+
+Or add the marketplace once and pick plugins from it:
+
+```text
+/plugin marketplace add Aliendreamer/ai.skills
+/plugin install workflow@ai-skills
+```
+
+Skills then run as `/<plugin>:<skill>`, e.g. `/workflow:clear-git`. Plugins carry no pinned version, so
+`claude plugin update workflow@ai-skills` (or auto-update, under `/plugin` → Marketplaces) picks up every
+change on `main`. Prompts aren't skills, so they install only through the CLIs below.
+
+### npx skills
+
+Every skill follows the open [Agent Skills](https://agentskills.io) format, so the generic
+[`skills`](https://skills.sh) installer works too, for any agent it supports:
+
+```sh
+npx skills add Aliendreamer/ai.skills
+```
 
 ## Install the CLI
 
@@ -148,6 +195,8 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 skills/            store skills, skills/<category>/<id>/SKILL.md
 prompts/           store prompts (one PROMPT.md per folder)
 catalog.json       generated index — do not hand-edit
+.claude-plugin/    generated Claude Code marketplace (marketplace.json) — do not hand-edit
+assets/            package icon (NuGet) and repo artwork
 libs/catalog/      catalog types + generate / validate / load (TypeScript)
 libs/install/      agent adapters, GitHub fetch, install logic (TypeScript)
 apps/cli-npx/      the npx CLI, bundled to a single self-contained file
@@ -163,28 +212,35 @@ It is an Nx + pnpm monorepo; the dotnet project uses the .NET SDK with xUnit tes
 ```sh
 pnpm install
 pnpm nx run-many -t lint test build typecheck   # all quality gates
-pnpm generate-catalog                           # rebuild catalog.json from content
-pnpm validate                                   # validate catalog + up-to-date check
+pnpm generate-catalog                           # rebuild catalog.json + .claude-plugin/marketplace.json
+pnpm validate                                   # validate catalog + frontmatter + up-to-date check
 pnpm lint:md                                    # markdownlint the authored docs
 ```
 
 ## Authoring content
 
-Each item's YAML frontmatter is the single source of truth for the catalog:
+Each item's YAML frontmatter is the single source of truth for the catalog. Skills follow the
+[Agent Skills](https://agentskills.io) shape: only `name` and `description` (plus Claude Code's
+`disable-model-invocation` / `user-invocable`) sit at the top level, and catalog fields go under `metadata`:
 
 ```yaml
 ---
 name: my-skill # = id; kebab-case; matches the folder name
 description: "one-line summary"
-type: skill # or: prompt
-tags: [example]
-agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
-# prompts additionally need: appPattern: <slug>
+metadata:
+  type: skill
+  tags: [example]
+  agents: [claude, codex, cursor, gemini, copilot]
+  version: 0.1.0
+  author: your-name
 ---
 ```
 
-After adding or editing content, run `pnpm generate-catalog` and commit `catalog.json`. Use exact
+Prompts are not Agent Skills and keep the same fields flat at the top level, plus `appPattern: <slug>`.
+`pnpm validate` rejects a skill that leaves `type`, `tags`, `agents`, `version` or `author` at the top level.
+
+After adding or editing content, run `pnpm generate-catalog` and commit `catalog.json` and
+`.claude-plugin/marketplace.json`. Use exact
 dependency versions (no `^`/`~`) — see the `audit-package-version` skill.
 
 ## Releasing & publishing
