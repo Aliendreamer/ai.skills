@@ -34,6 +34,7 @@ fi
 echo "→ packing AiSkills.Cli@${VERSION}…"
 dotnet pack apps/cli-dotnet/AiSkills.slnx -c Release -p:Version="$VERSION" -o apps/cli-dotnet/dist
 echo "→ pushing to NuGet…"
-dotnet nuget push "apps/cli-dotnet/dist/"*.nupkg \
+# Push only this version's package: dist/ keeps every earlier .nupkg, and a glob would re-push them all.
+dotnet nuget push "apps/cli-dotnet/dist/AiSkills.Cli.${VERSION}.nupkg" \
   -s https://api.nuget.org/v3/index.json -k "$NUGET_TOKEN" --skip-duplicate
 echo "✓ nuget push complete"
