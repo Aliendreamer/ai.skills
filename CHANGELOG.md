@@ -1,3 +1,17 @@
+## 0.20.0 (2026-12-05)
+
+### 🚀 Features
+
+- **catalog:** publish a Claude Code plugin marketplace and Agent Skills frontmatter ([aa9baa7](https://github.com/Aliendreamer/ai.skills/commit/aa9baa7))
+
+### 🩹 Fixes
+
+- **scripts:** push only the current version's nupkg to NuGet ([db97209](https://github.com/Aliendreamer/ai.skills/commit/db97209))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 0.19.1 (2026-12-04)
 
 ### 🩹 Fixes
