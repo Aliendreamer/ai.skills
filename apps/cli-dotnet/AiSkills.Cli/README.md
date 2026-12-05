@@ -79,6 +79,26 @@ Prompts are app-pattern starters (`nx-monorepo`, `dotnet-webapi`, `fe-ssr-tansta
 `ai-skills list` for the live catalog, or see the
 [repository README](https://github.com/Aliendreamer/ai.skills#whats-in-the-store) for descriptions.
 
+## Other ways to install
+
+The skills also install without this CLI:
+
+- **Claude Code plugin marketplace**: one plugin per category (`workflow`, `frontend`,
+  `dependencies`, `quality`, `agent-setup`).
+
+  ```text
+  /plugin marketplace add Aliendreamer/ai.skills
+  /plugin install workflow@ai-skills
+  ```
+
+- **[`npx skills`](https://skills.sh)**: every skill follows the open Agent Skills format.
+
+  ```sh
+  npx skills add Aliendreamer/ai.skills
+  ```
+
+Prompts install only through the CLI.
+
 ## Prefer Node?
 
 The same CLI, with the same commands and flags, is published to npm as

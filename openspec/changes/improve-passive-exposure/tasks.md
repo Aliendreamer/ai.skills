@@ -21,14 +21,14 @@
 - [x] 2.4 No `version` in the marketplace (updates follow the git commit), so no release wiring is needed. Test that no
   `version` key is emitted
 - [x] 2.5 Run `claude plugin validate . --strict` and confirm exit 0
-- [ ] 2.6 Owner smoke test: `/plugin marketplace add ./` from a checkout, install `workflow@ai-skills`, and confirm
+- [x] 2.6 Owner smoke test: `/plugin marketplace add ./` from a checkout, install `workflow@ai-skills`, and confirm
   `/workflow:clear-git` loads
 
 ## 3. npx skills compatibility
 
-- [ ] 3.1 Owner runs `npx skills add Aliendreamer/ai.skills` in a throwaway directory after this change is on `main`,
+- [x] 3.1 Owner runs `npx skills add Aliendreamer/ai.skills` in a throwaway directory after this change is on `main`,
   and confirms it lists all 25 skills
-- [ ] 3.2 If nested categories are not found, document the working per-skill form in the README and note it in
+- [x] 3.2 If nested categories are not found, document the working per-skill form in the README and note it in (not needed: the installer found every skill)
   `design.md`
 
 ## 4. Package metadata
@@ -46,16 +46,16 @@
 
 ## 6. Owner-applied repository settings (values only, no agent action)
 
-- [ ] 6.1 Topics: `agent-skills claude-skills claude-code claude-code-plugin skills ai-agents prompts cursor copilot
+- [x] 6.1 Topics: `agent-skills claude-skills claude-code claude-code-plugin skills ai-agents prompts cursor copilot
   codex gemini-cli dotnet-tool npx`
-- [ ] 6.2 Description: "Agent Skills and prompts for Claude Code, Codex, Cursor, Copilot and Gemini: install via plugin
+- [x] 6.2 Description: "Agent Skills and prompts for Claude Code, Codex, Cursor, Copilot and Gemini: install via plugin
   marketplace, npx or dotnet tool."
 - [ ] 6.3 Social preview image (1280×640) built from `assets/icon.png` and the repo name, uploaded by the owner
 
 ## 7. Discoverability checklist (read-only, after release)
 
-- [ ] 7.1 Plugin marketplace: `/plugin marketplace add Aliendreamer/ai.skills` lists five plugins
-- [ ] 7.2 `npx skills add Aliendreamer/ai.skills` lists 25 skills
+- [x] 7.1 Plugin marketplace: `/plugin marketplace add Aliendreamer/ai.skills` lists five plugins
+- [x] 7.2 `npx skills add Aliendreamer/ai.skills` lists 25 skills
 - [ ] 7.3 Search skills.sh, SkillsMP and agskills.dev for `Aliendreamer`. Crawlers may take time after the topics are
   set; note what appears, and submit nothing
 - [ ] 7.4 GitHub topic pages `agent-skills` and `claude-skills` include the repo

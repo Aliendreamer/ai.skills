@@ -243,54 +243,11 @@ After adding or editing content, run `pnpm generate-catalog` and commit `catalog
 `.claude-plugin/marketplace.json`. Use exact
 dependency versions (no `^`/`~`) — see the `audit-package-version` skill.
 
-## Releasing & publishing
-
-One fixed version spans the workspace (Nx Release + Conventional Commits drive `CHANGELOG.md`).
-**npm and NuGet are published by separate scripts** so they can ship independently.
-
-| command | what it does |
-| --- | --- |
-| `pnpm release:dry` | preview the next version + changelog (no changes) |
-| `pnpm release:version` | manually bump version + CHANGELOG + tag (release:npm does this for you) |
-| `pnpm publish:npm` | build + `npm publish` `@aliendreamer/ai-skills` (guards against a duplicate) |
-| `pnpm publish:nuget` | `dotnet pack` + push `AiSkills.Cli` (guards against a duplicate) |
-| `pnpm release:npm` | gates → bump (minor by default) → publish npm → push commit & tags |
-| `pnpm release:nuget` | gates → publish nuget at the shared version → push commit & tags |
-
-Typical release:
-
-```sh
-git commit -m "feat(cli): ..."   # commit first so the CHANGELOG + tag reflect the change
-pnpm release:npm                 # bumps minor (e.g. 0.3.0 -> 0.4.0), publishes npm, pushes tag
-pnpm release:nuget               # publishes that same version to NuGet, pushes (needs nuget_key)
-```
-
-`release:npm` bumps the single shared workspace version from its current value — **minor by
-default**; pass a level to change it (`pnpm release:npm -- --patch` or `-- --major`). `release:nuget`
-ships that version (no second bump). Pass `-- --no-bump` to publish the current version as-is, or
-`-- --skip-checks` to skip the gates.
-
-The bump itself does not need any commits, but the `CHANGELOG.md` entry is generated from
-Conventional Commits since the last tag — so **commit your work before releasing**, or the entry
-will read "version bump only, there were no code changes" and the tag won't contain the source.
-
-### Credentials (git-crypt)
-
-Publish tokens live in `config.conf`, encrypted in the repo with **git-crypt** (plaintext only in
-your local working copy). The publish scripts read them by name without executing the file:
-
-```ini
-npm_token=<npm automation token>
-nuget_token=<nuget.org api key>
-```
-
-After cloning, unlock with your key (`git-crypt unlock <your-key>`); never commit the key itself.
-
 ## Contributing
 
 1. Add a skill at `skills/<category>/<id>/SKILL.md` (one of the categories above) or a prompt at
    `prompts/<id>/PROMPT.md`, using the frontmatter shown above (`name` must equal the folder).
-2. Run `pnpm generate-catalog` and commit the updated `catalog.json`.
+2. Run `pnpm generate-catalog` and commit the updated `catalog.json` and `.claude-plugin/marketplace.json`.
 3. Make the gates pass: `pnpm nx run-many -t lint test build typecheck`, `pnpm lint:md`,
    `pnpm validate`.
 4. Use Conventional Commits and exact dependency versions (the `audit-package-version` skill
