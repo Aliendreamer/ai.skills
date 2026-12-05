@@ -50,19 +50,22 @@
   codex gemini-cli dotnet-tool npx`
 - [x] 6.2 Description: "Agent Skills and prompts for Claude Code, Codex, Cursor, Copilot and Gemini: install via plugin
   marketplace, npx or dotnet tool."
-- [ ] 6.3 Social preview image (1280×640) built from `assets/icon.png` and the repo name, uploaded by the owner
 
 ## 7. Discoverability checklist (read-only, after release)
 
 - [x] 7.1 Plugin marketplace: `/plugin marketplace add Aliendreamer/ai.skills` lists five plugins
 - [x] 7.2 `npx skills add Aliendreamer/ai.skills` lists 25 skills
-- [ ] 7.3 Search skills.sh, SkillsMP and agskills.dev for `Aliendreamer`. Crawlers may take time after the topics are
-  set; note what appears, and submit nothing
-- [ ] 7.4 GitHub topic pages `agent-skills` and `claude-skills` include the repo
-- [ ] 7.5 npm search `agent-skills claude` and NuGet search `agent-skills` show the packages, and NuGet shows the icon
 
 ## 8. Gates
 
 - [x] 8.1 `pnpm nx run-many -t lint test build typecheck`, the .NET build/format/test trio, `pnpm validate` and
   `pnpm lint:md` are all green, with output seen
 - [x] 8.2 Simplify, then review
+
+## Re-check later (passive, not blocking the archive)
+
+- NuGet: `AiSkills.Cli` 0.20.0 is indexed and its page shows the icon and new tags (npm 0.20.0 already live).
+- Crawlers: search skills.sh, SkillsMP and agskills.dev for `Aliendreamer` in a week or two. Observe only, submit
+  nothing.
+- GitHub topic pages `agent-skills` and `claude-skills` list the repo.
+- Social preview image (1280×640) from `assets/icon.png` and the repo name, uploaded by the owner. Optional.

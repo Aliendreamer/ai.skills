@@ -15,9 +15,13 @@ YAML frontmatter that is the single source of truth for the catalog.
 
 A skill item SHALL be a folder `skills/<category>/<id>/` containing `SKILL.md`, where `<category>` is one of
 `workflow`, `frontend`, `dependencies`, `quality`, `agent-setup`. A prompt item SHALL be a folder `prompts/<id>/`
-containing `PROMPT.md`. Frontmatter fields: `name` (= id), `description`, `type` (`skill` or `prompt`), `tags` (list),
-`agents` (list), `version` (semver). Prompt items SHALL additionally declare `appPattern`. A skill's category SHALL come
-from its folder alone; frontmatter does not declare it.
+containing `PROMPT.md`. A skill's category SHALL come from its folder alone; frontmatter does not declare it.
+
+Skill frontmatter SHALL follow the Agent Skills spec. Its top-level keys are `name` (= id) and `description`, plus the
+Claude Code fields `disable-model-invocation` and `user-invocable`. The catalog fields `type` (`skill`), `tags` (list),
+`agents` (list) and `version` (semver), and any other descriptive key such as `author`, SHALL sit under a `metadata`
+map. Prompt frontmatter SHALL stay flat: `name`, `description`, `type` (`prompt`), `tags`, `agents`, `version` and
+`appPattern`, all at top level.
 
 An item folder MAY contain auxiliary files beside its `SKILL.md` or `PROMPT.md` — further markdown, executable scripts,
 templates, or a licence file. Auxiliary files SHALL NOT carry catalog metadata: the catalog entry is derived from the
@@ -27,12 +31,18 @@ every target agent.
 
 #### Scenario: Skill item with valid frontmatter
 
-- **WHEN** `skills/workflow/example-skill/SKILL.md` declares name, description, type `skill`, tags, agents, and version
+- **WHEN** `skills/workflow/example-skill/SKILL.md` declares top-level name and description, and `metadata` with type
+  `skill`, tags, agents and version
 - **THEN** the item is recognized as a valid skill entry in category `workflow`
+
+#### Scenario: Skill with catalog fields at top level is rejected
+
+- **WHEN** a `SKILL.md` declares `tags`, `agents`, `type` or `version` at the top level instead of under `metadata`
+- **THEN** validation fails and names the file and the misplaced keys
 
 #### Scenario: Prompt item with valid frontmatter
 
-- **WHEN** `prompts/example-prompt/PROMPT.md` declares the skill fields plus type `prompt` and `appPattern`
+- **WHEN** `prompts/example-prompt/PROMPT.md` declares the flat fields plus type `prompt` and `appPattern`
 - **THEN** the item is recognized as a valid prompt entry
 
 #### Scenario: Non-item files are ignored
@@ -164,17 +174,23 @@ whole set at once. A search for a group's tag SHALL return every item carrying t
 
 ### Requirement: Committed catalog stays current
 
-The system SHALL provide a `validate` build target that fails when the committed `catalog.json` differs from a freshly
-generated one, so the catalog cannot drift from the content.
+The system SHALL provide a `validate` build target that fails when the committed `catalog.json` or the committed
+`.claude-plugin/marketplace.json` differs from a freshly generated one, so neither can drift from the content. The
+`generate-catalog` target SHALL write both files.
 
 #### Scenario: Stale catalog fails the build
 
 - **WHEN** content changes but `catalog.json` is not regenerated, and `validate` runs
 - **THEN** the target exits non-zero and reports that the catalog is out of date
 
+#### Scenario: Stale marketplace fails the build
+
+- **WHEN** a skill is added but `.claude-plugin/marketplace.json` is not regenerated, and `validate` runs
+- **THEN** the target exits non-zero and reports that the marketplace file is out of date
+
 #### Scenario: Up-to-date catalog passes
 
-- **WHEN** `catalog.json` matches the current content and `validate` runs
+- **WHEN** `catalog.json` and `.claude-plugin/marketplace.json` match the current content and `validate` runs
 - **THEN** the target exits zero
 
 ### Requirement: An item advertises only agents that can install it
