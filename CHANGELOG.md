@@ -1,3 +1,13 @@
+## 0.22.0 (2026-12-06)
+
+### 🩹 Fixes
+
+- **skills:** make cleanup deletes link-safe and pin pnpm paths to $HOME ([bd74a5f](https://github.com/Aliendreamer/ai.skills/commit/bd74a5f))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 0.21.0 (2026-12-06)
 
 ### 🚀 Features
