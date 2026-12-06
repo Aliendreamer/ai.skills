@@ -1,3 +1,13 @@
+## 0.21.0 (2026-12-06)
+
+### 🚀 Features
+
+- **skills:** add cleanup-local-wsl and cleanup-local-windows skills ([6f42bb1](https://github.com/Aliendreamer/ai.skills/commit/6f42bb1))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 0.20.0 (2026-12-05)
 
 ### 🚀 Features
