@@ -1,3 +1,13 @@
+## 0.23.0 (2026-12-06)
+
+### 🩹 Fixes
+
+- **skills:** re-check folders for junctions right before deleting them ([43997dd](https://github.com/Aliendreamer/ai.skills/commit/43997dd))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 0.22.0 (2026-12-06)
 
 ### 🩹 Fixes
