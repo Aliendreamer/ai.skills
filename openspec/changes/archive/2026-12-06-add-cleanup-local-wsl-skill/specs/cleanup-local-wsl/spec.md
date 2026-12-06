@@ -33,7 +33,7 @@ confirmed.
 
 After confirmation the skill MAY run the deletions itself only for data that needs no `sudo` and can be regenerated:
 project build output, nvm Node versions other than the kept ones, VS Code server caches, logs and superseded
-extension versions, Gradle caches, pnpm unreferenced packages, and `git gc` of the BuildStorageRepo clone. The skill
+extension versions, Gradle caches, pnpm unreferenced packages, and `git gc` of git clones the user named. The skill
 SHALL NOT invoke `sudo`.
 
 #### Scenario: Confirmed user-space cleanup
@@ -64,9 +64,9 @@ and say what each one does.
 - **THEN** the skill hands off `fstrim` and the WSL compact step, and states that the compact step closes every WSL
   session, including the agent's
 
-#### Scenario: BuildStorageRepo removal requested
+#### Scenario: Clone removal requested
 
-- **WHEN** the user wants the BuildStorageRepo clone removed rather than compacted
+- **WHEN** the user wants a named git clone removed rather than compacted
 - **THEN** the skill hands off the removal command, and the script refuses it while the clone has uncommitted or
   unpushed work
 

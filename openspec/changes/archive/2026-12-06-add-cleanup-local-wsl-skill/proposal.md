@@ -10,7 +10,7 @@ and nothing tells you which one to run, in what order, or which steps need `sudo
 
 - New skill `skills/workflow/cleanup-local-wsl/` that frees disk space on a local WSL dev machine using bundled
   scripts:
-  - `clean-all.sh` — orchestrator: BuildStorageRepo `git gc` (or removal), project build output, dev tools, fstrim.
+  - `clean-all.sh` — orchestrator: `git gc` or removal of any named clones, project build output, dev tools, fstrim.
   - `clean-project-builds.sh` — `node_modules`, `.next`, and `bin`/`obj` beside a .NET project file.
   - `clean-dev-tools.sh` — old nvm Node versions (keeps current + newest per major), VS Code server leftovers,
     Gradle caches, pnpm store prune.
@@ -23,8 +23,10 @@ and nothing tells you which one to run, in what order, or which steps need `sudo
 - Small fixes while moving the scripts:
   - `wsl-cleanup.sh` becomes dry run by default with an explicit `--delete`, like the others (today it deletes on
     first run).
-  - `clean-all.sh` gains `--no-trim` (skip the closing `sudo fstrim`, so an agent can run the user-space part) and
-    `--buildstorage PATH` (today hardcoded to `~/projects/BuildStorageRepo`).
+  - `clean-all.sh` gains `--no-trim` (skip the closing `sudo fstrim`, so an agent can run the user-space part).
+  - General and reusable: the hardcoded `~/projects/BuildStorageRepo` step becomes `--gc-repo PATH` /
+    `--remove-repo PATH` (repeatable, none by default), and `--root PATH` is passed to the build-output step. Nothing
+    in the skill names one team's repos or paths.
 - The originals in SmartTV.Deploy are left in place; removing them is a separate decision for that repo.
 
 ## Capabilities

@@ -29,7 +29,7 @@ holds `clear-git`, the other cleanup skill. A new `wsl` category would mean a ca
 The id names what the scripts actually target — a local WSL instance, not any machine; the script names stay as they are.
 
 **Agent runs component scripts through the orchestrator with `--no-trim`.** `clean-all.sh --delete --no-trim` covers
-BuildStorageRepo gc, project builds and dev tools in one call, with no `sudo`. Alternative — the agent calling
+named-clone gc, project builds and dev tools in one call, with no `sudo`. Alternative — the agent calling
 `clean-project-builds.sh` and `clean-dev-tools.sh` separately and running `git gc` inline — duplicates the
 orchestrator's logic in prose. The skill still calls the component scripts directly when the user narrows scope
 (different root, skip VS Code, strict nvm policy), since the orchestrator does not forward those.
@@ -45,8 +45,10 @@ lives inside a VS Code remote session. In that case the skill hands off the dev-
 of the cache directories it can measure (`~/.npm/_cacache`, `~/.cache/yarn`, `~/.nuget/packages`, `~/.cache/uv`,
 `~/.cache/typescript`, browser caches). It needs `sudo` when applied, so the skill only ever hands it off.
 
-**`clean-all.sh` flags.** Add `--no-trim` and `--buildstorage PATH` (default unchanged:
-`~/projects/BuildStorageRepo`). Existing flags and default behaviour stay as they are.
+**`clean-all.sh` flags.** Add `--no-trim`, `--root PATH`, and repeatable `--gc-repo PATH` / `--remove-repo PATH`
+replacing the hardcoded BuildStorageRepo step and its `--remove-buildstorage` flag. No clone is touched unless named,
+so the skill is reusable on any machine. The agent suggests the largest `.git` folders as candidates. Removal keeps
+the uncommitted/unpushed guard and is always handed off.
 
 **Scripts are copied, not symlinked or fetched.** Same reason as `cleargit.sh`: the installer copies the item folder
 to each agent, and the skill must work without the SmartTV.Deploy checkout.
