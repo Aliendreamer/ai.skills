@@ -31,6 +31,14 @@ function Remove-Tree([string]$Path) {
   $stack.Push($root.FullName)
   while ($stack.Count -gt 0) {
     $d = $stack.Pop()
+    # Re-check right before entering: a folder swapped for a junction since it was listed is removed as a link.
+    # This narrows, but cannot fully close, that race; closing it needs handle-based deletion (native API).
+    $now = Get-Item -LiteralPath $d -Force -ErrorAction SilentlyContinue
+    if (-not $now) { continue }
+    if ($now.Attributes -band $reparse) {
+      try { [IO.Directory]::Delete($d, $false) } catch { }
+      continue
+    }
     $dirs.Add($d)
     foreach ($c in (Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue)) {
       try {
