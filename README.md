@@ -152,6 +152,8 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 - `daily-log-check` — check who on duty filed their ADO time-log Tasks for a day.
 - `conventional-commits` — write Conventional Commits messages.
 - `clear-git` — prune local and remote branches, keeping protected patterns and open-PR branches.
+- `cleanup-local-wsl` — free disk on a WSL dev machine; deletes user-space build/tool leftovers, hands off sudo steps.
+- `cleanup-local-windows` — free disk on the Windows host; deletes user caches/build output, hands off admin steps.
 
 `frontend` — UI, TV and React:
 
