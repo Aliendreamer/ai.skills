@@ -19,6 +19,7 @@ param(
 $ErrorActionPreference = 'Continue'
 # Tools such as pnpm fail when started from a UNC path (e.g. \\wsl.localhost\...); work from the profile.
 Set-Location -LiteralPath $env:USERPROFILE
+. (Join-Path $PSScriptRoot 'CleanupHelpers.ps1')   # Remove-Tree / Clear-Folder: never follow junctions
 
 function Format-Size([double]$b) {
   if ($b -ge 1GB) { return '{0:N1}G' -f ($b / 1GB) }
@@ -72,8 +73,7 @@ $rows = foreach ($t in $targets) { $s = Get-Size $t; $total += $s; [pscustomobje
 foreach ($r in ($rows | Sort-Object Size -Descending)) {
   Write-Output ('{0,8}  {1}' -f (Format-Size $r.Size), $r.Path)
   if ($Delete) {
-    Remove-Item -LiteralPath $r.Path -Recurse -Force -ErrorAction SilentlyContinue
-    if (Test-Path -LiteralPath $r.Path) { $failed.Add($r.Path) }
+    if (-not (Remove-Tree $r.Path)) { $failed.Add($r.Path) }
   }
 }
 Write-Output '----'

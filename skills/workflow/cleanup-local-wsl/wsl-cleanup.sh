@@ -22,6 +22,9 @@ for arg in "$@"; do
   esac
 done
 
+# Run from $HOME so a project's .npmrc / pnpm-workspace.yaml cannot redirect store or cache paths.
+cd "$HOME" || exit 1
+
 have() { command -v "$1" >/dev/null 2>&1; }
 step() { echo; echo "==> $*"; }
 size() { local d; for d in "$@"; do [[ -e "$d" ]] && du -sh "$d" 2>/dev/null; done; }

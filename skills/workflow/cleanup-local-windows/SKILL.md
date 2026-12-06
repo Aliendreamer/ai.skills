@@ -36,6 +36,10 @@ commands.
 | `Clear-SystemElevated.ps1` | `C:\Windows\Temp`, Delivery Optimization cache, Windows Update downloads, DISM component cleanup, Recycle Bin (`-SkipRecycleBin`, `-SkipDism` to leave out) | **yes** | user |
 | `Compress-DockerDisk.ps1 [-Path VHDX]` | Stops Docker Desktop and WSL, compacts the Docker Desktop `.vhdx` | **yes** | user (ends containers and WSL sessions) |
 
+`CleanupHelpers.ps1` is a shared helper the scripts load; don't run it on its own. Its delete never follows
+junctions or symlinks (Windows PowerShell 5.1's `Remove-Item -Recurse` does), so pnpm's linked `node_modules`
+can't take the store or sibling packages' sources with them.
+
 Every script does a dry run by default and acts only with `-Delete`. An unknown parameter exits non-zero. Missing
 tools (`npm`, `pnpm`, `yarn`, `dotnet`, Docker Desktop, the Hyper-V module) are reported and skipped. The admin
 scripts' dry runs need no elevation, and they refuse `-Delete` without it.

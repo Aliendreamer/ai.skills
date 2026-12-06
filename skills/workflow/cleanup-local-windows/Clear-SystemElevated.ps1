@@ -25,6 +25,7 @@ param(
 $ErrorActionPreference = 'Continue'
 # Tools such as pnpm fail when started from a UNC path (e.g. \\wsl.localhost\...); work from the profile.
 Set-Location -LiteralPath $env:USERPROFILE
+. (Join-Path $PSScriptRoot 'CleanupHelpers.ps1')   # Remove-Tree / Clear-Folder: never follow junctions
 
 function Format-Size([double]$b) {
   if ($b -ge 1GB) { return '{0:N1}G' -f ($b / 1GB) }
@@ -41,10 +42,6 @@ function Show-Size([string]$p) {
   else { Write-Output ('{0,8}  {1}' -f (Format-Size ([double]$s)), $p) }
 }
 function Step([string]$t) { Write-Output ''; Write-Output "==> $t" }
-function Clear-Folder([string]$p) {
-  Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue |
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-}
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
   [Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -57,7 +54,7 @@ $win = $env:SystemRoot
 
 Step 'Windows temp'
 Show-Size "$win\Temp"
-if ($Delete) { Clear-Folder "$win\Temp" } else { Write-Output "Would empty $win\Temp" }
+if ($Delete) { [void](Clear-Folder "$win\Temp") } else { Write-Output "Would empty $win\Temp" }
 
 Step 'Delivery Optimization cache'
 Show-Size "$win\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache"
@@ -70,7 +67,7 @@ $wu = "$win\SoftwareDistribution\Download"
 Show-Size $wu
 if ($Delete) {
   Stop-Service -Name wuauserv, bits -Force -ErrorAction SilentlyContinue
-  Clear-Folder $wu
+  [void](Clear-Folder $wu)
   Start-Service -Name bits, wuauserv -ErrorAction SilentlyContinue
 } else { Write-Output "Would stop wuauserv + bits, empty $wu, start them again" }
 

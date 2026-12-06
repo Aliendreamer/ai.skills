@@ -18,6 +18,9 @@ case "${1:-}" in
   *) echo "Unknown option: $1" >&2; exit 1 ;;
 esac
 
+# Run from $HOME so a project's .npmrc / pnpm-workspace.yaml cannot redirect store or cache paths.
+cd "$HOME" || exit 1
+
 step() { echo; echo "==> $*"; }
 size() { du -sh "$@" 2>/dev/null | sort -rh; }
 remove() {
@@ -91,10 +94,15 @@ if command -v pnpm >/dev/null; then
     size "$store"
     if $DELETE; then pnpm store prune; fi
 
-    mapfile -t old_stores < <(find "$(dirname "$store")" -mindepth 1 -maxdepth 1 -type d \
-      -name 'v[0-9]*' ! -path "$store" 2>/dev/null | sort -V)
-    echo "Older stores: ${#old_stores[@]}"
-    remove "${old_stores[@]}"
+    # Only touch siblings when the store sits in pnpm's own layout (<pnpm home>/store/vN).
+    if [[ "$(basename "$(dirname "$store")")" == store ]]; then
+      mapfile -t old_stores < <(find "$(dirname "$store")" -mindepth 1 -maxdepth 1 -type d \
+        -name 'v[0-9]*' ! -path "$store" 2>/dev/null | sort -V)
+      echo "Older stores: ${#old_stores[@]}"
+      remove "${old_stores[@]}"
+    else
+      echo "Store is not in a pnpm 'store/' folder; leaving its siblings alone."
+    fi
 
     pm_store="${PNPM_HOME:-$(dirname "$(dirname "$store")")}/package-manager-store"
     if [[ -d "$pm_store" ]]; then
@@ -108,7 +116,8 @@ if command -v pnpm >/dev/null; then
   # `pnpm config get cache-dir` prints "undefined" unless set, so fall back to the XDG default.
   cache=$(pnpm config get cache-dir 2>/dev/null)
   [[ -d "$cache" ]] || cache="${XDG_CACHE_HOME:-$HOME/.cache}/pnpm"
-  mapfile -t caches < <(find "$cache" -mindepth 1 -maxdepth 1 -type d -name 'v[0-9]*' 2>/dev/null | sort -V)
+  [[ "$(basename "$cache")" == pnpm ]] || { echo "Cache dir $cache is not a 'pnpm' folder; skipping old caches."; cache=""; }
+  mapfile -t caches < <([[ -n "$cache" ]] && find "$cache" -mindepth 1 -maxdepth 1 -type d -name 'v[0-9]*' 2>/dev/null | sort -V)
   if (( ${#caches[@]} > 1 )); then
     echo "Current metadata cache: ${caches[-1]}"
     echo "Older metadata caches: $(( ${#caches[@]} - 1 ))"
