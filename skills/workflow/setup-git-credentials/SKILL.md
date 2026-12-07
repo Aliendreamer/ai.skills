@@ -1,46 +1,59 @@
 ---
 name: setup-git-credentials
-description: "Use when the user wants Git to stop using a PAT in the remote URL or a plain-text credential store, wants Git Credential Manager (GCM) with OAuth for GitHub, GitLab or Azure DevOps on Ubuntu/Debian or WSL2, or sees 'cannot persist Microsoft authentication token cache securely' / 'using plain-text fallback token cache'. Asks whether this is WSL, which Git hosts and which parts to set up, checks what is already done, sets git config itself after confirmation and hands every sudo or interactive step (apt, gpg, pass init, secret-tool, first sign-in) to the user. Bundles gcm-keyring-session.sh to start or reuse a D-Bus + GNOME Keyring session without systemd. Trigger terms - git credentials, PAT in URL, token in remote, git credential manager, gcm, github auth, gitlab auth, azure devops auth, pass, gpg store, secret service, gnome keyring, msal token cache, wsl git auth."
+description: "Use when the user wants Git Credential Manager (GCM) set up or upgraded on Ubuntu/Debian or WSL2, wants Git to stop using a PAT in the remote URL or a plain-text credential file, wants OAuth or device-code sign-in for Azure DevOps, GitHub or GitLab, asks about credential.credentialStore cache vs gpg, msauthUseBroker or azreposCredentialType, or sees 'cannot persist Microsoft authentication token cache securely' / 'using plain-text fallback token cache'. Bundles gcm-keyring-session.sh for a D-Bus + GNOME Keyring session without systemd. Trigger terms - git credentials, setup git linux, git credential manager, gcm, gcm 3, install gcm, credential cache, credentialStore, msauthUseBroker, PAT in URL, token in remote, github auth, gitlab auth, azure devops auth, device code, pass, gpg store, gnome keyring, msal token cache, wsl git auth."
 disable-model-invocation: false
 user-invocable: true
 metadata:
   type: skill
-  tags: [git, credentials, gcm, oauth, github, gitlab, azure-devops, gpg, pass, keyring, wsl, security]
+  tags: [git, credentials, gcm, oauth, github, gitlab, azure-devops, credential-cache, gpg, pass, keyring, wsl, security]
   agents: [claude, codex, cursor, gemini, copilot]
-  version: 0.1.0
+  version: 0.2.0
   author: Aliendreamer
 ---
 
 # Setup Git Credentials
 
-Take a Linux (Ubuntu/Debian, WSL2 or native) Git setup from "PAT in the remote URL" to Git Credential Manager
-(GCM) signing in to each host — GitHub, GitLab, Azure DevOps or any other HTTPS host — with credentials encrypted with
-GPG + `pass`, and, for Azure DevOps, the Microsoft (MSAL) token cache in the Secret Service instead of a plain-text
-file. SSH remotes carry no token and are left alone.
+Take a Linux (Ubuntu/Debian, WSL2 or native) Git setup to Git Credential Manager (GCM) signing in to each host —
+Azure DevOps, GitHub, GitLab or any other HTTPS host — with the sign-in method the user picks and no PAT in a remote
+URL. The default flow keeps GitHub, GitLab and other hosts' credentials in Git's in-memory cache; an encrypted on-disk
+store (GPG + `pass`) and, for Azure DevOps, a secure Microsoft token cache are offered at the end. SSH remotes carry no
+token and are left alone.
 
 **Three rules hold for the whole skill:**
 
 - **Never run `sudo`.** Anything that needs it is handed to the user as an exact command.
 - **Never print or read a secret.** No token, password, PAT, client secret or credential-file contents in your output,
   your commands' output, or your notes. Redact before displaying (see step 2).
-- **Confirm before every change you make yourself.** You may only change user-level Git configuration
-  (`git config --global`, `git-credential-manager configure`, `git remote set-url`). If one fails — permissions,
-  agent sandbox — report it and hand the command to the user; do not work around it.
+- **Confirm before every change you make yourself.** You may only change global Git credential settings
+  (`git config --global`, `git-credential-manager configure`) and remote URLs (`git remote set-url`). Ask once per
+  stage, listing the exact commands, then run exactly those. If one fails — permissions, agent sandbox — report it and
+  hand the command to the user; do not work around it.
+
+Skip a question the user has already answered ("I only use GitHub" answers the hosts question). If the user leaves a
+choice to you, keep what is already in place.
 
 `gcm-keyring-session.sh` lives next to this SKILL.md — call it by that path (`<skill-dir>` below).
 
-## The parts
+## The flow
 
-| # | Part | What it changes | Agent runs | User runs | Needs |
-| - | ---- | --------------- | ---------- | --------- | ----- |
-| 1 | Install GCM | `git-credential-manager` package, `credential.helper` | `git-credential-manager configure` | `apt` install of the `.deb` | — |
-| 2 | Sign-in per host + clean remotes | per-host `credential.*` settings, remote URLs | `git config`, `git remote set-url` | OAuth app details (self-hosted GitLab), revoking PATs | 1 |
-| 3 | Encrypted credential store | GPG key, `pass` store, `credential.credentialStore` | `git config` after the gate | `apt`, `gpg --full-generate-key`, `pass init` | 1 |
-| 4 | Secure MSAL token cache — **Azure DevOps only** | D-Bus session + GNOME Keyring (Secret Service) | `--check` | `apt`, sourcing the script, `secret-tool` test | 1 |
-| 5 | Auto-start in new shells — **with part 4** | a copy of the script + one rc line | — | copy + rc edit | 4 |
+| Stage | What it changes | Agent runs | User runs |
+| ----- | --------------- | ---------- | --------- |
+| A. Install GCM (latest) | `git-credential-manager` package, `credential.helper` | release lookup, `git-credential-manager configure` | `wget` + `sudo apt install` of the `.deb` |
+| B. Default config | `credentialStore cache`; Azure DevOps: `azreposCredentialType`, `msauthUseBroker`, `msauthFlow` | `git config --global` | — |
+| C. Sign-in per host + clean remotes | per-host auth-mode settings, remote URLs | `git config`, `git remote set-url` | OAuth app details (self-hosted GitLab), revoking PATs |
+| D. Verify | — | config read-back | first and second `git fetch` per host |
+| **Extra 1.** Store choice — every time a non-Azure host is selected | keep `cache` (± timeout) or GPG + `pass` | `git config` after the gate | `apt`, `gpg --full-generate-key`, `pass init` |
+| **Extra 2.** Secure MSAL token cache — Azure DevOps only | D-Bus session + GNOME Keyring | `--check` | `apt`, sourcing the script, `secret-tool` test |
+| **Extra 3.** Auto-start in new shells — with extra 2 | a copy of the script + one rc line | — | copy + rc edit |
 
-Part 3 is where GCM keeps every host's credential — GitHub and GitLab OAuth tokens, PATs, passwords. Part 4 is only
-where Microsoft's sign-in library keeps Azure DevOps tokens. Fixing one does not fix the other.
+A–D always run (skipping what is already in place). The extras are offered only after D passes.
+
+**Two separate places hold credentials.** The credential store (`cache` or `gpg`) holds GitHub, GitLab and other
+hosts' credentials. Azure DevOps OAuth tokens never go there: Microsoft's sign-in library (MSAL) keeps them in its own
+token cache — in the Secret Service when one is reachable, otherwise in the **plain-text** file
+`~/.local/.IdentityService/msal.cache` (GCM then warns `using plain-text fallback token cache`). Changing one does not
+change the other. With Azure DevOps on a machine without a Secret Service, tell the user this after stage D and offer
+extra 2.
 
 ## Steps
 
@@ -52,30 +65,36 @@ Detect first, then ask — the user's answer wins:
 grep -qi microsoft /proc/sys/kernel/osrelease && echo wsl                   # or WSL_DISTRO_NAME is set
 [ -d /run/systemd/system ] && echo systemd                                 # systemd is PID 1
 command -v apt-get >/dev/null && echo apt
+dpkg --print-architecture                                                  # amd64 or arm64
 ```
 
-Ask: "This looks like WSL[, without systemd]. Is that right?" On WSL without systemd expect part 4 to need the
-bundled script, and expect no browser to open for OAuth unless WSLg or `wslu` provides one. On native Ubuntu with a
-desktop, or WSL with `systemd=true`, Secret Service is often already there and part 4 reduces to a check. No
-`apt-get` → say this skill covers Ubuntu/Debian only and stop.
+Ask: "This looks like WSL[, without systemd] / native Ubuntu[, with systemd]. Is that right?" (Yes · No). Then ask
+"Can a browser open from this shell?" (Yes · No) — it decides which sign-in method step 3 suggests. On WSL also ask
+"Is WSLg available (Linux GUI windows open on Windows)?" (Yes · No · Not sure) — extra 2's keyring needs it to show
+its unlock prompt. No `apt-get` → say this skill covers Ubuntu/Debian only and stop.
 
 ### 2. Check what is already in place
 
-Read-only. Run what applies and keep the results for steps 3–5:
+Read-only. Keep the results for the later steps:
 
 ```bash
 git-credential-manager --version 2>/dev/null
-git config --global --get-all credential.helper
-git config --global --get-regexp '^credential\..+\.helper$'        # per-host helpers, e.g. gh / glab
-git config --global --get-regexp '^credential\..*(credentialstore|authmodes|provider|azreposcredentialtype)$'
-gpg --list-secret-keys --keyid-format LONG        # public key IDs only
+command -v git-credential-manager && dpkg -S "$(command -v git-credential-manager)" 2>/dev/null   # package-owned?
+git config --get-all --show-scope credential.helper                 # system, global and local
+git config --get-regexp --show-scope '^credential\..+\.helper$'     # per-host helpers, e.g. gh / glab
+git config --global --get-regexp \
+  '^credential\..*(credentialstore|cacheoptions|authmodes|provider|azreposcredentialtype|msauthusebroker|msauthflow)$'
 test -s "${PASSWORD_STORE_DIR:-$HOME/.password-store}/.gpg-id" && echo pass-initialized
 test -e ~/.git-credentials && echo plaintext-credentials-file
 test -e ~/.local/.IdentityService/msal.cache && echo msal-cache-file
-<skill-dir>/gcm-keyring-session.sh --check
 ```
 
+The GPG key listing is needed only for extra 1 and the keyring `--check` only for extra 2 — run them there, not
+here (`gpg` creates `~/.gnupg` on first run).
+
 `credential.helper` is a list, and an empty entry resets it: only the entries after the last empty one are in effect.
+
+Run the remote commands below in the repo the user is working in (`git -C <repo>` for others).
 
 **Remotes — never run a bare `git remote -v`;** its output can contain the PAT. Use these two instead — one redacts,
 one lists only the hosts:
@@ -92,13 +111,16 @@ Classify each HTTPS remote by what the redacted output shows before the host:
 - `***@` → a 20+ character user name, **possibly a PAT** (GitHub's `ghp_…`, GitLab's `glpat-…`) — ask the user;
 - a short name such as the Azure DevOps organization (`https://org@dev.azure.com/org/...`) → harmless.
 
-Ask whether to scan other repositories too (for example everything under `~/projects`):
-`find <dir> -maxdepth 3 -name .git -type d` and run both commands in each.
+If the user says a `***@` name is not a token, leave that remote alone.
 
-`--check` needs a Unix socket. If your sandbox blocks it ("Operation not permitted"), the result says nothing about
-the machine — ask the user to run it (in Claude Code: `! <skill-dir>/gcm-keyring-session.sh --check`).
+`git remote -v` does not show whether a separate push URL is set. Test each remote without printing it:
+`git config --get-all remote.<name>.pushurl >/dev/null && echo pushurl-set`.
 
-### 3. Ask which hosts, then which parts
+Ask whether to scan other repositories too: "Scan other repositories for HTTPS remotes?" (Only this repo · Yes,
+`~/projects` · Another folder). For a folder: `find <dir> -maxdepth 3 -name .git -type d` and run both commands with
+`git -C <repo>` in each.
+
+### 3. Ask the hosts, then the sign-in method per host
 
 **Hosts** — multi-select, pre-selected from the HTTPS hosts found in step 2:
 
@@ -108,64 +130,104 @@ the machine — ask the user to run it (in Claude Code: `! <skill-dir>/gcm-keyri
 - Self-hosted GitLab — ask for the URL
 - Other HTTPS host (Bitbucket, Gitea, …) — ask for the URL
 
-**Parts** — multi-select. Offer parts 4 and 5 only if Azure DevOps is selected. Mark each part **done** when its
-checks pass:
+**Sign-in method** — one question per selected host, offering only what GCM supports there. Put the suggested option
+first: browser when one can open, otherwise device code (GitLab: PAT).
 
-| Part | Done when |
-| ---- | --------- |
-| 1 | `git-credential-manager --version` prints a version and the effective `credential.helper` list ends with it |
-| 2 | each selected host's settings (part 2 below) are present, no per-host helper overrides GCM unless the user keeps it, and no remote has an embedded credential |
-| 3 | `.gpg-id` exists and `credentialStore` is `gpg` |
-| 4 | `--check` exits 0 |
-| 5 | the user's rc already sources the script |
+| Host | Options |
+| ---- | ------- |
+| Azure DevOps | OAuth in a browser · OAuth with a device code |
+| GitHub | OAuth in a browser · OAuth with a device code · PAT (GCM prompts once and stores it) |
+| GitLab.com | OAuth in a browser · PAT (GitLab has no device flow in GCM) |
+| Self-hosted GitLab | registered OAuth application · PAT |
+| Other host | nothing to ask — GCM prompts for the credential once and stores it |
 
-Walk the selection in the order 1 → 5. If a selected part needs an unselected one that is not done (table above,
-"Needs"), say so and ask whether to add it.
+Then say which of stages B and C are already done (step 2 results) and that the rest runs next; stage A is decided by
+the release lookup in step 4.
 
-### 4. Walk the selected parts
+| Stage | Done when |
+| ----- | --------- |
+| A | `git-credential-manager --version` prints the latest release (step 4) and the effective `credential.helper` list ends with it |
+| B | `credential.credentialStore` is set, and for Azure DevOps the three settings read back as chosen |
+| C | each selected host's auth-mode setting is present, no per-host helper overrides GCM unless the user keeps it, and no remote has an embedded credential |
 
-After each hand-off, wait for the user to say it is done, then re-run that part's check before moving on.
+### 4. Stage A — install GCM from the latest release
 
-#### Part 1 — Install GCM
-
-Hand off (2.9.1 is the version this setup was proven on):
+Never use a remembered version. Look it up (read-only; agent runs it):
 
 ```bash
-sudo apt update && sudo apt install -y curl git ca-certificates
-curl -fL https://github.com/git-ecosystem/git-credential-manager/releases/download/v2.9.1/gcm-linux-x64-2.9.1.deb \
-  -o /tmp/gcm.deb
-sudo apt install /tmp/gcm.deb
+case "$(dpkg --print-architecture)" in amd64) a=x64 ;; arm64) a=arm64 ;; *) a= ;; esac
+v=$(curl -fsSL https://api.github.com/repos/git-ecosystem/git-credential-manager/releases/latest |
+    sed -nE 's/.*"tag_name": *"v([^"]+)".*/\1/p')
+echo "arch=$a version=$v"
+curl -fsIL -o /dev/null \
+  "https://github.com/git-ecosystem/git-credential-manager/releases/download/v$v/gcm-linux-$a-$v.deb" && echo asset-ok
 ```
 
-If the user wants the latest release, look up its tag on the GitHub releases page or API and confirm an asset named
-`gcm-linux-x64-<version>.deb` exists before handing off that URL. Then, after confirmation, run
-`git-credential-manager configure` and `git-credential-manager --version`.
+- `a` empty → no `.deb` is published for this architecture; say so and stop stage A.
+- The lookup fails (sandbox, proxy, rate limit) → hand those lines to the user and wait for the version they report.
+- GCM installed and already at `$v` → stage A is done. Installed but older → show both versions and offer the
+  upgrade (same hand-off). If step 2's `dpkg -S` found no package owning the binary, GCM was installed another way
+  (tarball, script): say so and ask the user to remove that install first, or the old binary may stay on `PATH`.
 
-#### Part 2 — Sign-in per host and clean remotes
+Hand off, with `<arch>` and `<version>` replaced by the lookup's `$a` and `$v` — never by a version from memory:
 
-GCM recognizes Azure DevOps, GitHub and GitLab.com by host name; set only what differs from its default. Settings
-scoped to a URL (`credential.https://host.<key>`) affect only that host. Each change after confirmation:
+```bash
+wget https://github.com/git-ecosystem/git-credential-manager/releases/download/v<version>/gcm-linux-<arch>-<version>.deb
+sudo apt install ./gcm-linux-<arch>-<version>.deb
+rm ./gcm-linux-<arch>-<version>.deb
+```
 
-| Host | Set | Why |
-| ---- | --- | --- |
-| Azure DevOps | `git config --global credential.azreposCredentialType oauth` | OAuth tokens instead of GCM creating PATs |
-| GitHub, browser available | nothing | GCM's default OAuth opens the browser |
-| GitHub, no browser (plain WSL) | `git config --global credential.https://github.com.gitHubAuthModes device` | sign in with a code on any device |
-| GitLab.com, browser available | nothing | GCM's default browser OAuth |
-| GitLab.com, no browser | `git config --global credential.https://gitlab.com.gitLabAuthModes pat` | GitLab has no device flow; GCM prompts for a PAT once and stores it encrypted |
-| Self-hosted GitLab | `git config --global credential.<url>.provider gitlab`, then see below | GCM cannot detect it by name |
-| Other host | nothing | GCM prompts for the credential once and stores it |
+When the user reports done, after confirmation run `git-credential-manager configure` and
+`git-credential-manager --version`. `configure` rewrites the global `credential.helper` (an empty reset entry, then
+GCM) and may add its own entries such as `credential.https://dev.azure.com.useHttpPath` — those are expected.
 
-**Self-hosted GitLab.** Ask whether an OAuth application for GCM is registered on that instance (an admin creates it
-with redirect URI `http://127.0.0.1/` and scopes `read_repository write_repository`). If yes, set
-`credential.<url>.gitLabDevClientId <application id>` yourself and hand off the secret so it never passes through you:
+### 5. Stage B — default config
+
+Each change after confirmation; show the value read back.
+
+**Credential store.** Set even when Azure DevOps is the only host — it is harmless there and ready for any other host
+later. If step 2 found `credentialStore gpg` with `pass-initialized`, leave it — the end question
+(extra 1) asks whether to keep it. Otherwise:
+
+```bash
+git config --global credential.credentialStore cache
+```
+
+**Azure DevOps** (only when selected):
+
+```bash
+git config --global credential.azreposCredentialType oauth     # Microsoft OAuth tokens, not GCM-created PATs
+git config --global credential.msauthUseBroker false           # no OS account broker; use GCM's own flow
+git config --global credential.msauthFlow devicecode           # or: system  (browser), per step 3
+```
+
+`msauthUseBroker` defaults to `true`. On Linux a broker exists only where Microsoft's identity broker is installed
+(managed devices); `false` makes the browser / device-code choice above the one that is used. Settings already at the
+wanted value are reported as done, not rewritten.
+
+### 6. Stage C — sign-in per host and clean remotes
+
+Write the chosen method explicitly, so GCM never offers a method the user did not pick. Settings scoped to a URL
+(`credential.https://host.<key>`) affect only that host. Each change after confirmation:
+
+| Host + chosen method | Set |
+| -------------------- | --- |
+| Azure DevOps | done in stage B (`msauthFlow`) |
+| GitHub — browser / device code / PAT | `git config --global credential.https://github.com.gitHubAuthModes browser` (or `device`, `pat`) |
+| GitLab.com — browser / PAT | `git config --global credential.https://gitlab.com.gitLabAuthModes browser` (or `pat`) |
+| Self-hosted GitLab | `git config --global credential.<url>.provider gitlab`, then see below |
+| Other host | nothing |
+
+**Self-hosted GitLab.** With a registered OAuth application (an admin creates it with redirect URI
+`http://127.0.0.1/` and scopes `read_repository write_repository`), set `credential.<url>.gitLabDevClientId
+<application id>` yourself and hand off the secret so it never passes through you:
 
 ```bash
 printf 'Client secret: '; stty -echo; read -r s; stty echo; echo
 git config --global credential.<url>.gitLabDevClientSecret "$s"; unset s
 ```
 
-If no OAuth app — or no browser — set `credential.<url>.gitLabAuthModes pat`; the user creates a PAT with
+With PAT, set `credential.<url>.gitLabAuthModes pat`; the user creates a PAT with
 `read_repository`/`write_repository` scopes and pastes it at GCM's prompt on the first fetch.
 
 **Helpers that bypass GCM.** If step 2 found `credential.https://github.com.helper` → `gh auth git-credential`, or a
@@ -181,17 +243,64 @@ git remote set-url <name> "$(git remote get-url <name> | sed -E 's#^(https?://)[
 git remote get-url <name>        # now clean — safe to show
 ```
 
-Repeat with `--push` if `git config --get-all remote.<name>.pushurl` is set. Then tell the user: **revoke every PAT
-that was in a URL or in `~/.git-credentials`** — it has been on disk in plain text; removing it from the URL does not
-un-expose it:
+If step 2 printed `pushurl-set` for that remote, clean the push URL the same way:
+
+```bash
+git remote set-url --push <name> "$(git remote get-url --push <name> | sed -E 's#^(https?://)[^/]*@#\1#')"
+git remote get-url --push <name>
+```
+
+When a credential was found, tell the user: **revoke every PAT that was in a URL or in `~/.git-credentials`** — it
+has been on disk in plain text; removing it from the URL does not un-expose it:
 
 - Azure DevOps → User settings → Personal access tokens
 - GitHub → Settings → Developer settings → Personal access tokens
 - GitLab → Preferences (User settings) → Access tokens
 
-#### Part 3 — Encrypted credential store (GPG + `pass`)
+### 7. Stage D — verify
 
-Hand off `sudo apt install -y gnupg pass`. If step 2 found no secret key, hand off `gpg --full-generate-key`.
+Report each line as passed or failed:
+
+- `git config --global --get credential.credentialStore` → `cache` (or the kept `gpg`)
+- `git config --get-all --show-scope credential.helper` — the effective list ends with GCM (the exact path varies)
+- `git config --global --get <key>` for each setting from stages B and C → the value set
+- **per selected host**, the user runs `git -C <repo> fetch` in a repo of that host (ask for the path if step 2 did
+  not find one). The first one signs in with the chosen method (browser, device code or PAT prompt) — or not at all
+  if a valid token is already held; a **second** fetch right after must complete with no prompt.
+
+If a second fetch prompts again: for GitHub, GitLab and other hosts the store is not saving — re-check
+`credentialStore`, and for `gpg` the `.gpg-id` file and the `GPG_TTY` pitfall below. For Azure DevOps the token is
+held by the MSAL cache, not the store — re-check that no `msauthFlow` or broker error was printed. Do not offer the
+extras until D passes — report what failed instead.
+
+**Azure DevOps without a Secret Service:** if the fetch printed `using plain-text fallback token cache`, tell the user
+now that their Azure DevOps tokens are stored unencrypted in `~/.local/.IdentityService/msal.cache`, and that extra 2
+fixes it.
+
+### 8. Extras — offered after D passes
+
+#### Extra 1 — Credential store choice (ask every time a non-Azure host is selected)
+
+Ask only when GitHub, GitLab or another non-Azure host is selected — for Azure DevOps alone the store holds nothing
+(its tokens are in the MSAL cache; see extra 2). State the trade-off, then ask "Which credential store?" with the one
+in place first:
+
+- **`cache`** — in memory only, 900 s by default; after the timeout or a WSL restart the next fetch signs in again.
+  No GPG needed.
+- **GPG + `pass`** — encrypted on disk, survives restarts; needs a GPG key and a `pass` store, and GPG may ask for
+  its passphrase.
+
+**Keep `cache`:** ask "How long should a sign-in last?" (15 minutes, the default · 1 hour · 8 hours, a working day) and,
+for a non-default answer, after confirmation set it and read it back:
+
+```bash
+git config --global credential.cacheOptions "--timeout 28800"     # 3600 for 1 hour
+```
+
+The timeout applies from the next sign-in: credentials already cached keep the expiry they were stored with.
+
+**Switch to GPG + `pass`:** hand off `sudo apt install -y gnupg pass`. Check for a key — `test -d ~/.gnupg &&
+gpg --list-secret-keys --keyid-format LONG` — and if there is none, hand off `gpg --full-generate-key`.
 
 The user then needs their **primary** key ID for `pass init` — not the encryption subkey. Show how to recognize it
 on this example listing (made-up IDs):
@@ -215,11 +324,23 @@ git config --global credential.credentialStore gpg
 git-credential-manager configure
 ```
 
-Setting `credentialStore gpg` before `pass` is initialized breaks every Git sign-in, on every host.
+Setting `credentialStore gpg` before `pass` is initialized breaks every Git sign-in, on every host; until the gate
+passes, `cache` stays in effect. Tell the user each host signs in once more (credentials are not moved between
+stores), then repeat the two-fetch check from stage D.
 
-#### Part 4 — Secure MSAL token cache (Azure DevOps)
+**Already on GPG + `pass`:** ask whether to keep it or switch to `cache`; switching is the one `git config` line from
+stage B.
 
-Hand off:
+#### Extra 2 — Secure MSAL token cache (Azure DevOps only)
+
+Only when Azure DevOps is selected. First the user checks whether a Secret Service is already reachable from the
+shell they run Git in — hand it off (in Claude Code: `! <skill-dir>/gcm-keyring-session.sh --check`). Do not rely on
+running it yourself: your shell is not theirs, and a sandbox that blocks the socket looks the same as "not
+reachable". Exit 0 and no plain-text warning in stage D → extra 2 is done.
+
+Otherwise offer it, recommended when stage D showed `cannot persist Microsoft authentication token cache securely` /
+`using plain-text fallback token cache`. On WSL without WSLg, say up front that the keyring cannot show its prompt
+there, so this will most likely fail. Hand off:
 
 ```bash
 sudo apt install -y dbus-x11 gnome-keyring libsecret-tools
@@ -239,9 +360,14 @@ secret-tool clear app gcm-test
 ```
 
 GNOME Keyring may ask to create or unlock a keyring. On WSL that prompt needs WSLg; if no prompt can appear and the
-store fails, stop part 4 here and tell the user — do not configure anything that depends on it.
+store fails, stop here and tell the user — do not configure anything that depends on it — and repeat that their
+Azure DevOps tokens stay in the plain-text `msal.cache`. Tell them to run Git from a new terminal: the shell that
+sourced the script points at a keyring that cannot unlock, and Azure DevOps fetches from it may hang. Skip extra 3.
+Otherwise verify: the round trip returned the dummy value,
+the user's `--check` from that shell exits 0, and an Azure DevOps fetch from that shell signs in once more (the keyring
+cache starts empty) and shows no warning.
 
-#### Part 5 — Auto-start in new shells
+#### Extra 3 — Auto-start in new shells (with extra 2)
 
 Installed skill folders move between agents, so the rc line must not point into `<skill-dir>`. Find the shell with
 `basename "$SHELL"` and hand off (shown for zsh; use `~/.bashrc` for bash):
@@ -256,46 +382,32 @@ grep -qF 'setup-git-credentials/gcm-keyring-session.sh' ~/.zshrc ||
 Every new terminal then joins the same session instead of starting new daemons. After `wsl --shutdown` the saved
 session is gone; the next terminal starts a fresh one and the keyring may ask to be unlocked.
 
-### 5. Verify
+### 9. Remove plain-text leftovers
 
-Report each line as passed or failed:
-
-- `git config --global --get credential.credentialStore` → `gpg` (part 3)
-- the effective `credential.helper` list ends with GCM (part 1; the exact value varies)
-- each per-host setting from part 2 reads back as set
-- **per selected host**, the user runs `git fetch` in a repo of that host. The first one signs in (browser, device
-  code or PAT prompt); a **second** `git fetch` must complete with no prompt — the credential was stored.
-- **Azure DevOps only:** the `secret-tool` round trip from part 4 returned the dummy value, and the Azure DevOps fetch
-  (from a shell with the session — a new terminal if part 5 is done) completes without
-  `cannot persist Microsoft authentication token cache securely` / `using plain-text fallback token cache`.
-
-If the warning still appears: run `--check` from that same shell (user-side if your sandbox blocks sockets) and
-repeat part 4. `credential.azreposUseMicrosoftSharedCache false` is **not** the fix — do not suggest it.
-
-If a second fetch prompts again, the store is not saving: re-check part 3 (`.gpg-id`, `credentialStore`, and the
-`GPG_TTY` pitfall below).
-
-### 6. Remove plain-text leftovers
-
-Only after step 5 passes. Hand off each that applies:
+Only after stage D passes. Hand off each that applies:
 
 - `~/.git-credentials` exists → `rm ~/.git-credentials`. If `credential.helper` lists `store`, remove that entry
   after confirmation: `git config --global --unset credential.helper '^store$'`.
-- `~/.local/.IdentityService/msal.cache` existed while the plain-text warning was showing → it may still hold tokens
-  in plain text. `rm ~/.local/.IdentityService/msal.cache`; the next Azure DevOps fetch signs in once more and writes
-  the cache to the keyring.
-- Remind once more to revoke any PAT found in step 2, at the host's page listed in part 2.
+- `~/.local/.IdentityService/msal.cache` exists and extra 2 is done → MSAL now uses the keyring and the file is a
+  stale plain-text copy of old tokens: `rm ~/.local/.IdentityService/msal.cache`.
+- `msal.cache` exists and extra 2 is not done or failed → do not remove it (Azure DevOps sign-in depends on it); say
+  once more that it holds tokens unencrypted.
+- If a PAT was found in step 2, remind once more to revoke it, at the host's page listed in stage C.
 
 ## Known pitfalls
 
-- **`gcm-linux_amd64.deb` returns 404** — that is not the asset name. Use `gcm-linux-x64-<version>.deb`.
-- **`credentialStore gpg` does not silence the MSAL warning** — the Git credential store and the Microsoft token
-  cache are separate (parts 3 and 4).
+- **`cache` forgets** on timeout (900 s default) and on WSL restart — repeated sign-ins are expected, not a fault.
+  Longer `credential.cacheOptions` timeout or GPG + `pass` (extra 1). This applies to GitHub, GitLab and other hosts
+  only — Azure DevOps OAuth tokens live in the MSAL cache.
+- **The store does not silence the MSAL warning** — neither `cache` nor `gpg`; the Microsoft token cache is separate
+  (extra 2). Until extra 2 works, Azure DevOps tokens sit in plain text in `~/.local/.IdentityService/msal.cache`.
 - **`credential.azreposUseMicrosoftSharedCache false` is not the fix** for the warning; a reachable Secret Service is.
+- **`gcm-linux_amd64.deb` returns 404** — that is not the asset name. Use `gcm-linux-<x64|arm64>-<version>.deb`.
 - **Do not paste `eval "$(dbus-launch --sh-syntax)"` into `.zshrc`** — each terminal starts another bus and keyring.
-  Source the bundled script instead (part 5).
+  Source the bundled script instead (extra 3).
 - **GPG cannot prompt for the passphrase** (Git hangs, or gpg reports `Inappropriate ioctl for device`) → the user
   adds `export GPG_TTY=$(tty)` to their rc.
-- **`gh auth setup-git` / `glab` silently take over** a host — their per-host helper beats the global GCM one (part 2).
+- **`gh auth setup-git` / `glab` silently take over** a host — their per-host helper beats the global GCM one
+  (stage C).
 - **Windows Credential Manager is not used.** Everything runs on the Linux side; this skill does not set up the
   Windows GCM bridge.
