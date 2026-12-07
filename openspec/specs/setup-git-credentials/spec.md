@@ -2,10 +2,11 @@
 
 ## Purpose
 
-Defines how the secure Git credentials skill sets up Git Credential Manager with per-host sign-in (Azure DevOps,
-GitHub, GitLab and others), encrypted credential storage and a secure Microsoft token cache on Ubuntu/Debian (WSL2 or
-native): what it asks, what it checks, what it may change itself, what it hands to the user, how it treats secrets,
-and the contract of its bundled keyring session script.
+Defines how the Git credentials skill installs the latest Git Credential Manager and sets up per-host sign-in (Azure
+DevOps, GitHub, GitLab and others) with the user's chosen method, the in-memory credential cache by default with an
+optional encrypted store, and an optional secure Microsoft token cache on Ubuntu/Debian (WSL2 or native): what it
+asks, what it checks, what it may change itself, what it hands to the user, how it treats secrets, and the contract of
+its bundled keyring session script.
 
 ## Requirements
 
@@ -13,71 +14,90 @@ and the contract of its bundled keyring session script.
 
 Before running or handing off any setup step, the skill SHALL ask the user whether the machine is WSL, presenting
 what it detected; which Git hosts are in use (Azure DevOps, GitHub, GitLab.com, self-hosted GitLab, other), pre-filled
-from the hosts of the remotes it found; and which parts to set up from: install Git Credential Manager; sign-in for
-the selected hosts with PAT-free remote URLs; encrypted Git credential store (GPG + `pass`); secure Microsoft token
-cache (Secret Service); auto-start of the keyring session in new shells. Parts already in place SHALL be shown as
-such. The token cache and auto-start parts SHALL be offered only when Azure DevOps is among the selected hosts.
+from the hosts of the remotes it found; and, for each selected host, which sign-in method they prefer, offering only
+the methods Git Credential Manager supports for that host: Azure DevOps — OAuth in a browser or with a device code;
+GitHub — browser, device code or PAT; GitLab.com — browser or PAT; self-hosted GitLab — a registered OAuth application
+or PAT; other hosts — GCM's prompt. Where no browser can open, device code (or PAT for GitLab) SHALL be the suggested
+answer. The default flow — install GCM, configure it, set the `cache` credential store, the Azure DevOps settings and
+the per-host sign-in, clean remotes — SHALL then run without a further scope question, skipping steps already in
+place. The credential store choice, the secure Microsoft token cache and its auto-start SHALL be offered as optional
+extras after verification, the token cache and auto-start only when Azure DevOps is a selected host.
 
 #### Scenario: Hosts pre-filled from remotes
 
 - **WHEN** the remotes it checked point at `github.com` and `dev.azure.com`
 - **THEN** the hosts question offers GitHub and Azure DevOps as selected and lets the user add or remove hosts
 
+#### Scenario: Sign-in method asked per host
+
+- **WHEN** the user selects GitHub and GitLab.com on WSL without a browser
+- **THEN** the skill asks the sign-in method for each, suggests device code for GitHub and PAT for GitLab.com, and
+  does not offer device code for GitLab.com
+
 #### Scenario: No Azure DevOps
 
 - **WHEN** the user's hosts are GitHub and GitLab only
-- **THEN** the scope question does not offer the Microsoft token cache or auto-start parts
+- **THEN** the skill sets neither `credential.azreposCredentialType` nor `credential.msauthUseBroker`, and does not
+  offer the Microsoft token cache or auto-start extras
 
 #### Scenario: WSL detected
 
 - **WHEN** the kernel or environment identifies a WSL instance
-- **THEN** the skill says it looks like WSL, asks the user to confirm, and asks which parts to set up before doing
-  anything else
+- **THEN** the skill says it looks like WSL, asks the user to confirm, and asks the hosts and sign-in methods before
+  doing anything else
 
 #### Scenario: User overrides the detection
 
 - **WHEN** the user answers differently from what was detected
 - **THEN** the skill follows the user's answer and says which steps that changes
 
-#### Scenario: Part already configured
+#### Scenario: Step already in place
 
-- **WHEN** a part's checks show it is already in place (for example `credential.credentialStore` is `gpg` and the
-  `pass` store is initialized)
-- **THEN** the skill marks it as done in the scope question and does not repeat its steps unless the user asks
+- **WHEN** a step's checks show it is already in place (for example GCM at the latest version and
+  `credential.credentialStore` set)
+- **THEN** the skill reports it as done and does not repeat it unless the user asks
 
 ### Requirement: Steps run in dependency order
 
-The skill SHALL walk the selected parts in an order where each step's preconditions hold: GCM installed before it is
-configured; a GPG key and an initialized `pass` store before `credential.credentialStore` is set to `gpg`; a reachable
-Secret Service before the token-cache verification. If a selected part depends on an unselected part that is not in
-place, the skill SHALL say so and ask whether to add it.
+The skill SHALL walk the steps in an order where each step's preconditions hold: GCM installed before it is
+configured; the default flow verified before the optional extras are offered; a GPG key and an initialized `pass`
+store before `credential.credentialStore` is set to `gpg`; a reachable Secret Service before the token-cache
+verification.
 
-#### Scenario: Encrypted store selected without a pass store
+#### Scenario: Switch to GPG without a pass store
 
-- **WHEN** the user selects the encrypted store and no `pass` store is initialized
-- **THEN** the skill hands off key creation and `pass init` first and sets `credential.credentialStore` only after
-  the user confirms they are done and the check passes
+- **WHEN** the user chooses the GPG + `pass` store at the end and no `pass` store is initialized
+- **THEN** the skill hands off key creation and `pass init` first and sets `credential.credentialStore gpg` only after
+  the user confirms they are done and the `.gpg-id` check passes; until then `cache` stays in effect
 
-#### Scenario: Missing prerequisite part
+#### Scenario: Extras before the default flow works
 
-- **WHEN** the user selects the token cache but GCM is not installed and was not selected
-- **THEN** the skill reports the missing prerequisite and asks whether to add the install step
+- **WHEN** the default flow's verification has not passed
+- **THEN** the skill does not offer the store choice or the token-cache extras and reports what failed instead
 
 ### Requirement: Sign-in is configured per selected host
 
-For each selected host the skill SHALL configure Git Credential Manager so that sign-in does not depend on a PAT in
-the URL: OAuth for Azure DevOps (`credential.azreposCredentialType` `oauth`); OAuth for GitHub (browser, or device
-code where no browser can open); OAuth for GitLab.com; for self-hosted GitLab, either a registered OAuth application
-the user supplies or a PAT entered at GCM's prompt; for other hosts, the credential entered at GCM's prompt. In every
-case the credential SHALL end up in the configured credential store, not in a remote URL or a plain-text file. When a
-host-specific helper (for example `gh auth git-credential` or `glab auth git-credential`) overrides GCM for a selected
-host, the skill SHALL report it and ask whether to keep it or hand that host to GCM.
+For each selected host the skill SHALL configure Git Credential Manager for the sign-in method the user chose, writing
+the method explicitly: for Azure DevOps `credential.azreposCredentialType oauth`, `credential.msauthUseBroker false`
+and `credential.msauthFlow` `system` or `devicecode`; for GitHub `credential.https://github.com.gitHubAuthModes`
+`browser`, `device` or `pat`; for GitLab.com `credential.https://gitlab.com.gitLabAuthModes` `browser` or `pat`; for
+self-hosted GitLab `credential.<url>.provider gitlab` with either the user's registered OAuth application or
+`gitLabAuthModes pat`; for other hosts nothing. In every case the credential SHALL end up in the configured credential
+store, not in a remote URL or a plain-text file. When a host-specific helper (for example `gh auth git-credential` or
+`glab auth git-credential`) overrides GCM for a selected host, the skill SHALL report it and ask whether to keep it or
+hand that host to GCM.
+
+#### Scenario: Azure DevOps
+
+- **WHEN** the user selects Azure DevOps and chooses device code
+- **THEN** after confirmation the skill sets `credential.azreposCredentialType oauth`, `credential.msauthUseBroker
+  false` and `credential.msauthFlow devicecode` and shows each resulting value
 
 #### Scenario: GitHub without a browser
 
-- **WHEN** the user selects GitHub on WSL where no browser can be opened
-- **THEN** the skill configures device-code sign-in for GitHub and tells the user the first fetch will show a code to
-  enter on another device
+- **WHEN** the user chooses device code for GitHub
+- **THEN** the skill sets `credential.https://github.com.gitHubAuthModes device` and tells the user the first fetch
+  will show a code to enter on another device
 
 #### Scenario: Self-hosted GitLab
 
@@ -89,6 +109,61 @@ host, the skill SHALL report it and ask whether to keep it or hand that host to 
 
 - **WHEN** `credential.https://github.com.helper` points at `gh auth git-credential`
 - **THEN** the skill reports it and, if the user wants GCM for GitHub, removes those entries after confirmation
+
+### Requirement: GCM is installed from the latest release
+
+The skill SHALL NOT pin a Git Credential Manager version. It SHALL determine the latest release tag and the machine's
+architecture, confirm that the matching `gcm-linux-<x64|arm64>-<version>.deb` asset exists, and hand the user the
+download and `sudo apt install` commands with that URL and file name filled in. When it cannot reach the release
+metadata itself, it SHALL hand the lookup to the user instead of using a remembered version. When an installed GCM is
+older than the latest release, it SHALL report both versions and offer the same hand-off as an upgrade.
+
+#### Scenario: Fresh install on x64
+
+- **WHEN** GCM is not installed, the architecture is `amd64` and the latest tag is `v3.0.2`
+- **THEN** the skill hands off `wget` of `.../download/v3.0.2/gcm-linux-x64-3.0.2.deb` and
+  `sudo apt install ./gcm-linux-x64-3.0.2.deb`, then after the user reports back runs `git-credential-manager
+  configure` and shows `git-credential-manager --version`
+
+#### Scenario: Release lookup blocked
+
+- **WHEN** the agent's request to the release metadata fails
+- **THEN** the skill gives the user the lookup command and waits for the version, and does not fall back to a fixed
+  version
+
+#### Scenario: Unsupported architecture
+
+- **WHEN** `dpkg --print-architecture` is neither `amd64` nor `arm64`
+- **THEN** the skill says no `.deb` is published for it and stops the install step
+
+### Requirement: Credential store choice is offered at the end
+
+The default flow SHALL set `credential.credentialStore cache`, unless a working `gpg` store is already configured, in
+which case it SHALL leave it. After the default flow verifies, whenever a host other than Azure DevOps is selected,
+the skill SHALL ask every time which store to keep,
+stating that `cache` holds credentials in memory only — 900 seconds by default, lost on timeout or WSL restart — and
+that GPG + `pass` keeps them encrypted on disk but needs a GPG key and a `pass` store. Keeping `cache`, it SHALL offer
+a longer timeout via `credential.cacheOptions "--timeout <seconds>"`. Choosing GPG + `pass`, it SHALL walk the GPG
+key, `pass init` and `.gpg-id` gate before setting `credentialStore gpg`, and tell the user they will sign in once
+more.
+
+#### Scenario: Keep cache with a longer timeout
+
+- **WHEN** the user keeps `cache` and asks for a working day
+- **THEN** after confirmation the skill sets `credential.cacheOptions "--timeout 28800"` and shows the value
+
+#### Scenario: Azure DevOps only
+
+- **WHEN** Azure DevOps is the only selected host
+- **THEN** the skill does not ask the store question, because Azure DevOps OAuth tokens are held by the Microsoft
+  token cache and not the credential store, and instead tells the user where those tokens are kept — the Secret
+  Service, or the plain-text `~/.local/.IdentityService/msal.cache` — and offers the secure token-cache extra
+
+#### Scenario: Existing GPG store
+
+- **WHEN** the checks find `credential.credentialStore gpg` and an initialized `pass` store
+- **THEN** the default flow does not change the store, and the end question asks whether to keep GPG or switch to
+  `cache`
 
 ### Requirement: Agent changes only user-level Git configuration, after confirmation
 
@@ -137,23 +212,26 @@ redacted, offer the clean URL or the removal command, and tell the user to revok
 
 ### Requirement: Setup ends with verification
 
-The skill SHALL finish by checking the configured parts: the expected `git config` values (`credential.credentialStore`
-`gpg`, a GCM `credential.helper`, and the per-host settings it made), and for each selected host a `git fetch` the user
-runs that signs in and completes. When Azure DevOps is selected it SHALL also check a Secret Service round-trip with a
-throwaway test secret that is cleared afterwards, and that the Azure DevOps fetch completes without the
+The skill SHALL verify the default flow before offering any extra: the expected `git config` values
+(`credential.credentialStore`, a GCM `credential.helper`, and the per-host settings it made), and for each selected
+host a `git fetch` the user runs that signs in, followed by a second `git fetch` that completes without a prompt.
+After any extra it SHALL re-verify what that extra changed: for the GPG + `pass` store, `credentialStore gpg` and a
+fetch that prompts once and then not again; for the Microsoft token cache, a Secret Service round-trip with a
+throwaway test secret that is cleared afterwards and an Azure DevOps fetch without the
 `cannot persist Microsoft authentication token cache securely` warning. It SHALL report each check as passed or
 failed.
 
 #### Scenario: Second fetch needs no sign-in
 
-- **WHEN** the user runs a second `git fetch` against a host after signing in once
+- **WHEN** the user runs a second `git fetch` against a host after signing in once, within the cache timeout
 - **THEN** it completes without a prompt, showing the credential was stored
 
 #### Scenario: Token-cache warning still appears
 
 - **WHEN** the user reports the plain-text fallback warning after setup
-- **THEN** the skill checks that the fetch ran in a shell with a reachable Secret Service and walks the keyring
-  session step again; it does not suggest `credential.azreposUseMicrosoftSharedCache` as a fix
+- **THEN** the skill offers the secure token-cache extra (or, if done, checks that the fetch ran in a shell with a
+  reachable Secret Service and walks it again); it does not suggest `credential.azreposUseMicrosoftSharedCache` as a
+  fix
 
 ### Requirement: Keyring session script reuses a live session
 
