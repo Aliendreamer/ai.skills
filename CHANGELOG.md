@@ -1,3 +1,15 @@
+## 0.24.0 (2026-12-13)
+
+### 🚀 Features
+
+- **skills:** default setup-git-credentials to GCM cache flow, latest release ([1017ed6](https://github.com/Aliendreamer/ai.skills/commit/1017ed6))
+- **skills:** add puzzles category with advent-setup and advent-day ([7713d3c](https://github.com/Aliendreamer/ai.skills/commit/7713d3c))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+- Teodor
+
 ## 0.23.0 (2026-12-06)
 
 ### 🩹 Fixes
