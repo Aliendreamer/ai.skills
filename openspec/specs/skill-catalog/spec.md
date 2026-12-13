@@ -14,8 +14,9 @@ The system SHALL define store content as items under `skills/` and `prompts/`, w
 YAML frontmatter that is the single source of truth for the catalog.
 
 A skill item SHALL be a folder `skills/<category>/<id>/` containing `SKILL.md`, where `<category>` is one of
-`workflow`, `frontend`, `dependencies`, `quality`, `agent-setup`. A prompt item SHALL be a folder `prompts/<id>/`
-containing `PROMPT.md`. A skill's category SHALL come from its folder alone; frontmatter does not declare it.
+`workflow`, `frontend`, `dependencies`, `quality`, `agent-setup`, `puzzles`. A prompt item SHALL be a folder
+`prompts/<id>/` containing `PROMPT.md`. A skill's category SHALL come from its folder alone; frontmatter does not
+declare it.
 
 Skill frontmatter SHALL follow the Agent Skills spec. Its top-level keys are `name` (= id) and `description`, plus the
 Claude Code fields `disable-model-invocation` and `user-invocable`. The catalog fields `type` (`skill`), `tags` (list),
