@@ -26,6 +26,7 @@ The repo is a Claude Code plugin marketplace named `ai-skills`, with one plugin 
 | `dependencies` | exact version pins, circular imports, monorepo hygiene |
 | `quality` | web security, deprecated GraphQL usage, markdown quality |
 | `agent-setup` | Claude Code hardening, context hooks, skill tuning |
+| `puzzles` | Advent of Code: set up a year in any language, solve a day teaching-first |
 
 Inside Claude Code (2.1.275 or later), install a category in one step:
 
@@ -35,6 +36,7 @@ Inside Claude Code (2.1.275 or later), install a category in one step:
 /plugin install dependencies --marketplace Aliendreamer/ai.skills
 /plugin install quality --marketplace Aliendreamer/ai.skills
 /plugin install agent-setup --marketplace Aliendreamer/ai.skills
+/plugin install puzzles --marketplace Aliendreamer/ai.skills
 ```
 
 Or add the marketplace once and pick plugins from it:
@@ -182,6 +184,12 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 - `context-hooks` — Claude Code hooks that speak once per session instead of every turn.
 - `llm-setup-audit` — harden Claude Code config (permissions, sandbox, hooks, secrets).
 - `skill-optimizer` — tune skills for activation, clarity and cross-model reliability.
+
+`puzzles` — puzzle and coding-challenge practice:
+
+- `advent-setup` — start an Advent of Code year: agree the layout, check the language's latest release and current
+  setup, build helpers, a new-day script and a timed runner.
+- `advent-day` — solve a day teaching-first: approach first, example before input, walk-through, then comments.
 
 ### Prompts
 

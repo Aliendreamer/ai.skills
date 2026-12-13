@@ -19,7 +19,7 @@ public record Catalog(IReadOnlyList<CatalogEntry> Entries);
 public static class SkillCategories
 {
     public static readonly IReadOnlyList<string> All =
-        ["workflow", "frontend", "dependencies", "quality", "agent-setup"];
+        ["workflow", "frontend", "dependencies", "quality", "agent-setup", "puzzles"];
 
     public static bool IsKnown(string name) => All.Contains(name);
 }

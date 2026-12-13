@@ -10,6 +10,7 @@ const CATEGORY_DESCRIPTIONS: Record<SkillCategory, string> = {
   dependencies: 'Packages and workspace structure: exact version pins, circular imports, monorepo hygiene.',
   quality: 'Audits and lint gates: web security, deprecated GraphQL usage, markdown quality.',
   'agent-setup': 'Configuring the agents themselves: Claude Code hardening, context hooks, skill tuning.',
+  puzzles: 'Puzzle and coding-challenge practice: Advent of Code year setup and teaching-first daily solving.',
 };
 
 /** A plugin entry in `.claude-plugin/marketplace.json`: one per skill category, no plugin.json. */

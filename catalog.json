@@ -1,6 +1,51 @@
 {
   "entries": [
     {
+      "id": "advent-day",
+      "type": "skill",
+      "description": "Use when creating or solving an Advent of Code day in any repo, year or language, such as \"day 9\", \"create days 9 to 12\", \"let's do day 10\", \"part 2 is out\", or when the user pastes a puzzle description or input. Teaching-first: talks the approach through, verifies on the example before the real input, walks through it by hand, and only then adds comments. Trigger terms - advent of code, aoc, puzzle day, part 2.",
+      "tags": [
+        "advent-of-code",
+        "aoc",
+        "puzzles",
+        "algorithms",
+        "learning"
+      ],
+      "agents": [
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot"
+      ],
+      "version": "0.1.0",
+      "category": "puzzles",
+      "path": "skills/puzzles/advent-day"
+    },
+    {
+      "id": "advent-setup",
+      "type": "skill",
+      "description": "Use when starting a new Advent of Code year or language in any repo, such as \"start 2027\", \"set up advent\", \"new year, new language\", \"advent of code in Rust\", or when the current year has no folder yet. Agrees the folder layout before creating anything, looks up the latest stable release of the chosen language and how a project is set up with it today (scaffold command, project file, built-in tools), compares it with what is installed, then builds a small standard-library toolkit (input helpers, new-day script, timed runner) and records the year so the advent-day skill can find it. Trigger terms - advent of code, aoc, new year setup, aoc scaffold.",
+      "tags": [
+        "advent-of-code",
+        "aoc",
+        "puzzles",
+        "scaffold",
+        "setup",
+        "learning"
+      ],
+      "agents": [
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot"
+      ],
+      "version": "0.1.0",
+      "category": "puzzles",
+      "path": "skills/puzzles/advent-setup"
+    },
+    {
       "id": "audit-package-version",
       "type": "skill",
       "description": "Audit dependency manifests for non-exact versions — flag ^, ~, ranges, wildcards, and 'latest'; require exact pins (e.g. 9.17.0, not ^9.17.0). Covers npm (package.json) and .NET (.csproj).",

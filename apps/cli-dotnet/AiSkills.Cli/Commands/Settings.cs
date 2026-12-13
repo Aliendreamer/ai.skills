@@ -34,7 +34,7 @@ public sealed class ListSettings : StoreSettings
     public string? Agent { get; init; }
 
     [CommandOption("--category <CATEGORY>")]
-    [Description("Filter skills by category: workflow, frontend, dependencies, quality, agent-setup")]
+    [Description("Filter skills by category: workflow, frontend, dependencies, quality, agent-setup, puzzles")]
     public string? Category { get; init; }
 
     public override ValidationResult Validate() =>

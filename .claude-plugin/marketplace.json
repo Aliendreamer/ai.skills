@@ -241,6 +241,32 @@
         "./skills/agent-setup/llm-setup-audit",
         "./skills/agent-setup/skill-optimizer"
       ]
+    },
+    {
+      "name": "puzzles",
+      "source": "./",
+      "description": "Puzzle and coding-challenge practice: Advent of Code year setup and teaching-first daily solving.",
+      "author": {
+        "name": "Aliendreamer"
+      },
+      "homepage": "https://github.com/Aliendreamer/ai.skills#readme",
+      "repository": "https://github.com/Aliendreamer/ai.skills",
+      "license": "MIT",
+      "keywords": [
+        "advent-of-code",
+        "algorithms",
+        "aoc",
+        "learning",
+        "puzzles",
+        "scaffold",
+        "setup"
+      ],
+      "category": "puzzles",
+      "strict": false,
+      "skills": [
+        "./skills/puzzles/advent-day",
+        "./skills/puzzles/advent-setup"
+      ]
     }
   ]
 }

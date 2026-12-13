@@ -74,7 +74,7 @@ reports it and still installs the rest.
 
 ## What's in the store
 
-Skills are grouped by category (`workflow`, `frontend`, `dependencies`, `quality`, `agent-setup`).
+Skills are grouped by category (`workflow`, `frontend`, `dependencies`, `quality`, `agent-setup`, `puzzles`).
 Prompts are app-pattern starters (`nx-monorepo`, `dotnet-webapi`, `fe-ssr-tanstack`). Run
 `ai-skills list` for the live catalog, or see the
 [repository README](https://github.com/Aliendreamer/ai.skills#whats-in-the-store) for descriptions.
@@ -84,7 +84,7 @@ Prompts are app-pattern starters (`nx-monorepo`, `dotnet-webapi`, `fe-ssr-tansta
 The skills also install without this CLI:
 
 - **Claude Code plugin marketplace**: one plugin per category (`workflow`, `frontend`,
-  `dependencies`, `quality`, `agent-setup`).
+  `dependencies`, `quality`, `agent-setup`, `puzzles`).
 
   ```text
   /plugin marketplace add Aliendreamer/ai.skills

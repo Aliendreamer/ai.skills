@@ -5,7 +5,7 @@ export const AGENTS = ['claude', 'codex', 'cursor', 'gemini', 'copilot'] as cons
 export type Agent = (typeof AGENTS)[number];
 
 /** Folders under `skills/` that group skill items. Prompts are not grouped. */
-export const SKILL_CATEGORIES = ['workflow', 'frontend', 'dependencies', 'quality', 'agent-setup'] as const;
+export const SKILL_CATEGORIES = ['workflow', 'frontend', 'dependencies', 'quality', 'agent-setup', 'puzzles'] as const;
 export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
 
 /** A single store item (skill or prompt) as exposed in the catalog. */
