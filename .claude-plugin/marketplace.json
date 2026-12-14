@@ -25,6 +25,7 @@
         "audit",
         "azure-devops",
         "branches",
+        "build-cache",
         "check",
         "cleanup",
         "commits",
@@ -33,6 +34,7 @@
         "conventions",
         "credential-cache",
         "credentials",
+        "daemon-json",
         "daily",
         "developer-flow",
         "disk",
@@ -48,6 +50,7 @@
         "intake",
         "keyring",
         "mcp",
+        "memory",
         "node_modules",
         "nuget",
         "nvm",
@@ -66,8 +69,10 @@
         "settings",
         "setup",
         "sizing",
+        "sparse-vhd",
         "sprint",
         "story-points",
+        "systemd",
         "task",
         "tdd",
         "ticket",
@@ -79,7 +84,8 @@
         "windows",
         "work-item",
         "workflow",
-        "wsl"
+        "wsl",
+        "wslconfig"
       ],
       "category": "workflow",
       "strict": false,
@@ -94,7 +100,8 @@
         "./skills/workflow/daily-log-check",
         "./skills/workflow/developer-flow",
         "./skills/workflow/setup-flow",
-        "./skills/workflow/setup-git-credentials"
+        "./skills/workflow/setup-git-credentials",
+        "./skills/workflow/setup-wsl"
       ]
     },
     {

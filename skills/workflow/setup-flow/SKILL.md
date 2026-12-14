@@ -7,15 +7,16 @@ description:
   .claude/settings.json with Serena MCP, sandbox, permissions, hooks, and plugins. Hooks are wired to the
   context-hooks kit, which speaks once per session instead of injecting text on every turn; re-running
   replaces earlier inline hooks rather than adding to them. Also writes .vscode/settings.json to hide the
-  empty shell dotfiles an agent sandbox leaves in the repo root. Use when setting up a new repo,
-  switching agents, or refreshing the workflow rules."
+  empty shell dotfiles an agent sandbox leaves in the repo root. On WSL, offers the setup-wsl machine
+  setup once, when the machine is not configured yet. Use when setting up a new repo, switching agents,
+  or refreshing the workflow rules."
 disable-model-invocation: false
 user-invocable: true
 metadata:
   type: skill
   tags: [setup, onboarding, workflow, agent-config, developer-flow, serena, settings]
   agents: [claude, codex, cursor, gemini, copilot]
-  version: 0.6.0
+  version: 0.7.0
   author: Aliendreamer
 ---
 
@@ -28,7 +29,8 @@ Onboards a repository in three parts: **Phase 0** installs the required skills f
 instruction file** with a neutral, reusable **`## MANDATORY workflow`** block so every agent in that
 repo follows the same loop (`developer-flow` for all changes, semantic code tools over raw text
 search, post-task skill optimization when there's concrete feedback); **Phase 2** configures
-`.claude/settings.json`.
+`.claude/settings.json`; **Phase 3** (WSL only, optional) offers the one-time `setup-wsl` machine setup
+when the machine isn't configured yet.
 
 **Core principle: idempotent.** The block is wrapped in markers and inserted-or-replaced — running this
 skill again updates the block in place, never duplicates it, and never disturbs the rest of the file.
@@ -82,6 +84,8 @@ Optional (opt-in — install when detected, or when the user asks):
 
 - `azure-devops-workflow` — when the repo uses Azure DevOps: an `azure-pipelines.yml`, a
   `.azuredevops/` directory, or a git remote on `dev.azure.com` / `*.visualstudio.com`.
+- `setup-wsl` — not part of the 0.3 command. It configures the machine, not the repo, so Phase 3 installs it
+  `--global` and only after the user accepts.
 
 ### 0.2 Resolve the target agent
 
@@ -550,3 +554,19 @@ Report which keys were added and which already existed.
 | Overwriting an existing `.vscode/settings.json` | Merge only the missing `files.exclude` keys; a developer's editor config is theirs |
 | Adding `.vscode` to `.gitignore` | Leave the repo's ignore policy alone — sharing or ignoring `.vscode` is a team decision |
 | Hiding `.mcp.json` or the secrets file | Both are real files people need; hiding them conceals working config |
+
+## Phase 3 — WSL machine setup (optional)
+
+Runs last. `setup-wsl` configures the **machine** (`.wslconfig`, systemd + `fstrim.timer`, Docker log and
+build-cache limits), so it is offered once per machine, not once per repo.
+
+1. **Detect WSL:** `WSL_DISTRO_NAME` is set, or `grep -qi microsoft /proc/version`. Not WSL → **do not offer**,
+   say nothing.
+2. **Check:** if `setup-wsl` is already installed (globally or in the repo), run its
+   `setup-wsl.sh --check`. Exit 0 → the machine is configured: **do not offer**, say nothing. If it isn't installed,
+   treat the machine as not configured.
+3. **Offer** in one line: "This WSL machine has no disk/RAM/Docker limits set up yet. Run `setup-wsl` now?"
+   (Yes · Later). On Later, stop. Don't ask again during this run.
+4. **On Yes:** `npx -y @aliendreamer/ai-skills add setup-wsl --agent <resolved-agent> --global --yes`, then
+   follow the `setup-wsl` skill from its step 2. Its sudo steps and `wsl --shutdown` are handed to the user. Put
+   them **after** everything else this setup reports, since the shutdown ends the session.

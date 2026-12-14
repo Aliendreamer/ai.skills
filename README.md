@@ -156,6 +156,8 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 - `clear-git` — prune local and remote branches, keeping protected patterns and open-PR branches.
 - `cleanup-local-wsl` — free disk on a WSL dev machine; deletes user-space build/tool leftovers, hands off sudo steps.
 - `cleanup-local-windows` — free disk on the Windows host; deletes user caches/build output, hands off admin steps.
+- `setup-wsl` — one-time WSL machine setup: `.wslconfig` RAM/disk limits, systemd + fstrim, Docker log and
+  build-cache caps; merges into existing config, hands off sudo steps.
 
 `frontend` — UI, TV and React:
 

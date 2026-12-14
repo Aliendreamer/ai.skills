@@ -624,7 +624,7 @@
     {
       "id": "setup-flow",
       "type": "skill",
-      "description": "Use when onboarding a repository or agent to the standard development workflow — installs the required skills from the ai.skills store, installs or updates a MANDATORY workflow block in the agent's instruction file (CLAUDE.md, AGENTS.md, GEMINI.md, Copilot or Cursor rules), AND configures .claude/settings.json with Serena MCP, sandbox, permissions, hooks, and plugins. Hooks are wired to the context-hooks kit, which speaks once per session instead of injecting text on every turn; re-running replaces earlier inline hooks rather than adding to them. Also writes .vscode/settings.json to hide the empty shell dotfiles an agent sandbox leaves in the repo root. Use when setting up a new repo, switching agents, or refreshing the workflow rules.",
+      "description": "Use when onboarding a repository or agent to the standard development workflow — installs the required skills from the ai.skills store, installs or updates a MANDATORY workflow block in the agent's instruction file (CLAUDE.md, AGENTS.md, GEMINI.md, Copilot or Cursor rules), AND configures .claude/settings.json with Serena MCP, sandbox, permissions, hooks, and plugins. Hooks are wired to the context-hooks kit, which speaks once per session instead of injecting text on every turn; re-running replaces earlier inline hooks rather than adding to them. Also writes .vscode/settings.json to hide the empty shell dotfiles an agent sandbox leaves in the repo root. On WSL, offers the setup-wsl machine setup once, when the machine is not configured yet. Use when setting up a new repo, switching agents, or refreshing the workflow rules.",
       "tags": [
         "setup",
         "onboarding",
@@ -641,7 +641,7 @@
         "gemini",
         "copilot"
       ],
-      "version": "0.6.0",
+      "version": "0.7.0",
       "category": "workflow",
       "path": "skills/workflow/setup-flow"
     },
@@ -674,6 +674,34 @@
       "version": "0.2.0",
       "category": "workflow",
       "path": "skills/workflow/setup-git-credentials"
+    },
+    {
+      "id": "setup-wsl",
+      "type": "skill",
+      "description": "Use when setting up a WSL2 dev machine so its disk, RAM and Docker usage stay bounded: merges memory/swap caps, autoMemoryReclaim and sparseVhd into the Windows %UserProfile%\\.wslconfig, turns on systemd in /etc/wsl.conf so the weekly fstrim.timer runs, and merges container log rotation and a build-cache GC limit into Docker Engine's /etc/docker/daemon.json. Bundles setup-wsl.sh and Set-WslConfig.ps1: both preview by default, merge into existing config and back it up. Every sudo step and wsl --shutdown is handed to the user. Trigger terms - setup wsl, wslconfig, .wslconfig, wsl.conf, systemd in wsl, fstrim, sparse vhd, vhdx keeps growing, wsl memory, wsl ram, autoMemoryReclaim, docker logs too big, docker build cache, daemon.json limits.",
+      "tags": [
+        "wsl",
+        "wslconfig",
+        "systemd",
+        "fstrim",
+        "sparse-vhd",
+        "docker",
+        "daemon-json",
+        "build-cache",
+        "disk",
+        "memory",
+        "setup"
+      ],
+      "agents": [
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot"
+      ],
+      "version": "0.1.0",
+      "category": "workflow",
+      "path": "skills/workflow/setup-wsl"
     },
     {
       "id": "skill-optimizer",

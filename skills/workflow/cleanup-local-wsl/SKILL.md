@@ -90,5 +90,7 @@ reported and skipped.
 - `clean-all.sh` finds its helpers next to itself or on `PATH`, so the scripts also work when run by hand.
 - Nothing in the scripts is tied to one team or machine: every path is a flag, and missing tools are skipped.
 - For the Windows host itself (temp, caches, Windows Update, Docker Desktop disk), use `cleanup-local-windows`.
+- To keep the space free afterwards (systemd so `fstrim.timer` runs, a sparse VHD, RAM caps, Docker log and
+  build-cache limits), use `setup-wsl`.
 - Deleting a project's `node_modules` means running `pnpm install` / `npm install` again there. `bin`/`obj` come
   back on the next build.
