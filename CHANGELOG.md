@@ -1,3 +1,13 @@
+# 1.0.0 (2026-12-14)
+
+### 🚀 Features
+
+- **skills:** add setup-wsl machine setup skill ([9ebc7f9](https://github.com/Aliendreamer/ai.skills/commit/9ebc7f9))
+
+### ❤️ Thank You
+
+- Teodor
+
 ## 0.24.0 (2026-12-13)
 
 ### 🚀 Features
