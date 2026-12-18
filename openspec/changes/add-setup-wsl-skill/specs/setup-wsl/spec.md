@@ -4,7 +4,7 @@
 
 Defines how the WSL machine setup skill configures a WSL2 dev machine so its disk, RAM and Docker usage stay
 bounded: what it checks, which settings it manages, how it merges them into existing config, what it must hand to
-the user, and when `setup-flow` offers it.
+the user, and when `setup-flow` points to it.
 
 ## ADDED Requirements
 
@@ -90,17 +90,18 @@ the Docker part and say so, without failing the rest.
 - **WHEN** `docker` is not installed
 - **THEN** the WSL config and fstrim parts still run and the report says Docker was skipped
 
-### Requirement: setup-flow offers it once per machine
+### Requirement: setup-flow points to it once per machine
 
-`setup-flow` SHALL offer `setup-wsl` only when it runs inside WSL and the setup check reports the machine is not
-configured. Outside WSL, or on a configured machine, it SHALL not mention it.
+`setup-flow` SHALL mention `setup-wsl`, with the command to install it, only when it runs inside WSL and the setup
+check reports the machine is not configured. It SHALL NOT install or run `setup-wsl` itself; the user does. Outside
+WSL, or on a configured machine, it SHALL not mention it.
 
 #### Scenario: Onboarding a second repo on a configured machine
 
 - **WHEN** `setup-flow` runs in WSL and the check reports everything configured
-- **THEN** `setup-flow` does not offer `setup-wsl`
+- **THEN** `setup-flow` does not mention `setup-wsl`
 
 #### Scenario: Onboarding on Linux without WSL
 
 - **WHEN** `setup-flow` runs on a machine that is not WSL
-- **THEN** `setup-flow` does not offer `setup-wsl`
+- **THEN** `setup-flow` does not mention `setup-wsl`

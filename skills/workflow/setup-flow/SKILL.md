@@ -7,16 +7,16 @@ description:
   .claude/settings.json with Serena MCP, sandbox, permissions, hooks, and plugins. Hooks are wired to the
   context-hooks kit, which speaks once per session instead of injecting text on every turn; re-running
   replaces earlier inline hooks rather than adding to them. Also writes .vscode/settings.json to hide the
-  empty shell dotfiles an agent sandbox leaves in the repo root. On WSL, offers the setup-wsl machine
-  setup once, when the machine is not configured yet. Use when setting up a new repo, switching agents,
-  or refreshing the workflow rules."
+  empty shell dotfiles an agent sandbox leaves in the repo root. On WSL, points the user to the
+  setup-wsl skill when the machine is not configured yet; it never changes the machine itself. Use
+  when setting up a new repo, switching agents, or refreshing the workflow rules."
 disable-model-invocation: false
 user-invocable: true
 metadata:
   type: skill
   tags: [setup, onboarding, workflow, agent-config, developer-flow, serena, settings]
   agents: [claude, codex, cursor, gemini, copilot]
-  version: 0.7.0
+  version: 0.8.0
   author: Aliendreamer
 ---
 
@@ -29,8 +29,8 @@ Onboards a repository in three parts: **Phase 0** installs the required skills f
 instruction file** with a neutral, reusable **`## MANDATORY workflow`** block so every agent in that
 repo follows the same loop (`developer-flow` for all changes, semantic code tools over raw text
 search, post-task skill optimization when there's concrete feedback); **Phase 2** configures
-`.claude/settings.json`; **Phase 3** (WSL only, optional) offers the one-time `setup-wsl` machine setup
-when the machine isn't configured yet.
+`.claude/settings.json`; **Phase 3** (WSL only) points the user to the `setup-wsl` skill when the
+machine isn't configured yet. It never installs or runs it.
 
 **Core principle: idempotent.** The block is wrapped in markers and inserted-or-replaced — running this
 skill again updates the block in place, never duplicates it, and never disturbs the rest of the file.
@@ -84,8 +84,8 @@ Optional (opt-in — install when detected, or when the user asks):
 
 - `azure-devops-workflow` — when the repo uses Azure DevOps: an `azure-pipelines.yml`, a
   `.azuredevops/` directory, or a git remote on `dev.azure.com` / `*.visualstudio.com`.
-- `setup-wsl` — not part of the 0.3 command. It configures the machine, not the repo, so Phase 3 installs it
-  `--global` and only after the user accepts.
+- `setup-wsl` — never installed or run by setup-flow. It configures the machine, not the repo, so
+  Phase 3 only tells the user about it.
 
 ### 0.2 Resolve the target agent
 
@@ -94,20 +94,36 @@ Use the same agent as the Target file table below (`--agent` value): `claude`, `
 
 ### 0.3 Install via the store CLI
 
-Run the installer non-interactively — it fetches from the store and drops each skill into the agent's
-skills dir (e.g. `.claude/skills/<id>/`):
+**Confirm first.** Show the user the exact command below, filled in, with the list of skill ids, and
+wait for their OK before running it. It downloads a package and writes skill files that become agent
+instructions, so it never runs unseen.
+
+Once approved, run the installer — it fetches from the store and drops each skill into the agent's
+skills dir (e.g. `.claude/skills/<id>/`). Both the CLI and the skill content are **pinned**: the
+CLI by `@1.0.0`, the skills by `--ref` set to the commit of store release `v1.0.0`. Never drop
+either pin, or swap them for `@latest` / `main`:
 
 ```bash
-npx -y @aliendreamer/ai-skills add developer-flow web-security-audit llm-setup-audit \
-  md-files-audit [audit-package-version] [azure-devops-workflow] \
+npx -y @aliendreamer/ai-skills@1.0.0 add developer-flow context-hooks web-security-audit \
+  llm-setup-audit md-files-audit [audit-package-version] [azure-devops-workflow] \
+  --ref abc5f70d8ec8132760479514e5572869f9c74b62 \
   --agent <resolved-agent> --project --yes
 ```
+
+- `--ref` takes the **full commit SHA**, not the tag name. CLI 1.0.0 cannot install from a `v`-tag
+  ref; it silently installs nothing.
 
 - Include `audit-package-version` in the id list only when `package.json` was detected in 0.1.
 - Include `azure-devops-workflow` only when Azure DevOps was detected in 0.1, or the user opts in.
 - `--project` installs into the current repo; use `--global` (`~/`) instead only if the user wants the
   skills available across all their repos.
-- `-y` / `--yes` skips prompts (it requires `--agent`). Re-running is safe and idempotent.
+- `npx -y` only skips npx's own "install this package?" prompt; `--yes` skips the CLI's prompts (it
+  requires `--agent`). Both are safe only because the user approved the command above. Re-running is
+  safe and idempotent.
+- Installed skills are instruction text from the ai.skills store, fixed at the pinned commit — the
+  same text every run, never whatever is on `main` today. They become agent instructions once
+  installed, so treat them like code: the user can review them under the skills dir or in
+  `git diff` before relying on them.
 
 ### 0.4 Verify & report
 
@@ -182,7 +198,8 @@ Check whether `.claude/settings.json` already exists.
 
 - **Absent** → proceed, composing from scratch.
 - **Present** → ask the user: **merge** (add missing keys, union lists, preserve existing values)
-  or **replace** (overwrite entirely)?
+  or **replace** (overwrite entirely)? On **replace**, show the user a diff of the current file against
+  the composed one and get confirmation before writing; replace discards their customisation.
 
 ### 2.2 Project type detection
 
@@ -264,7 +281,7 @@ Assemble the settings object from all gathered inputs and write (or merge into) 
     "command": "uvx",
     "args": [
       "--from",
-      "git+https://github.com/oraios/serena",
+      "git+https://github.com/oraios/serena@v2.1.0",
       "serena",
       "start-mcp-server",
       "--context",
@@ -557,16 +574,21 @@ Report which keys were added and which already existed.
 
 ## Phase 3 — WSL machine setup (optional)
 
-Runs last. `setup-wsl` configures the **machine** (`.wslconfig`, systemd + `fstrim.timer`, Docker log and
-build-cache limits), so it is offered once per machine, not once per repo.
+Runs last, and **only informs**. Machine configuration is outside this skill's scope: setup-flow
+changes the repo, never the machine. It does not install `setup-wsl`, run it, or touch system
+files or services. It only points the user at the skill that does.
 
-1. **Detect WSL:** `WSL_DISTRO_NAME` is set, or `grep -qi microsoft /proc/version`. Not WSL → **do not offer**,
-   say nothing.
-2. **Check:** if `setup-wsl` is already installed (globally or in the repo), run its
-   `setup-wsl.sh --check`. Exit 0 → the machine is configured: **do not offer**, say nothing. If it isn't installed,
-   treat the machine as not configured.
-3. **Offer** in one line: "This WSL machine has no disk/RAM/Docker limits set up yet. Run `setup-wsl` now?"
-   (Yes · Later). On Later, stop. Don't ask again during this run.
-4. **On Yes:** `npx -y @aliendreamer/ai-skills add setup-wsl --agent <resolved-agent> --global --yes`, then
-   follow the `setup-wsl` skill from its step 2. Its sudo steps and `wsl --shutdown` are handed to the user. Put
-   them **after** everything else this setup reports, since the shutdown ends the session.
+1. **Detect WSL:** `WSL_DISTRO_NAME` is set, or `grep -qi microsoft /proc/version`. Not WSL → say
+   nothing.
+2. **Check (read-only):** if `setup-wsl` is already installed (globally or in the repo), run its
+   `setup-wsl.sh --check`, which only reads. Exit 0 → the machine is configured: say nothing.
+3. **Mention** it in one line at the end of the report: "This WSL machine has no disk/RAM/Docker
+   limits set up yet. The `setup-wsl` skill handles that — install it and run it in its own session
+   when convenient:" followed by the command, for the user to run themselves:
+
+   ```bash
+   npx -y @aliendreamer/ai-skills@1.0.0 add setup-wsl \
+     --ref abc5f70d8ec8132760479514e5572869f9c74b62 --agent <resolved-agent> --global --yes
+   ```
+
+   Do not run it, and do not continue into `setup-wsl` from here.
