@@ -7,9 +7,7 @@ export interface StoreOptions {
 }
 
 /** Resolve the store repo and fetch + validate its catalog. */
-export async function getCatalog(
-  opts: StoreOptions,
-): Promise<{ catalog: Catalog; repoRef: RepoRef }> {
+export async function getCatalog(opts: StoreOptions): Promise<{ catalog: Catalog; repoRef: RepoRef }> {
   const repoRef = resolveRepo({ repo: opts.repo, ref: opts.ref });
   const catalog = await fetchCatalog(catalogRawUrl(repoRef.owner, repoRef.repo, repoRef.ref));
   return { catalog, repoRef };

@@ -11,11 +11,7 @@ import {
 } from '@ai-skills/install';
 
 /** Resolve which catalog entries `add` should target. */
-export function resolveAddTargets(
-  catalog: Catalog,
-  ids: string[],
-  opts: { all?: boolean } = {},
-): CatalogEntry[] {
+export function resolveAddTargets(catalog: Catalog, ids: string[], opts: { all?: boolean } = {}): CatalogEntry[] {
   if (opts.all) return [...catalog.entries];
   if (ids.length === 0) throw new Error('No items selected to add');
 

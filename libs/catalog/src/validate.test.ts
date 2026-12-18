@@ -46,16 +46,14 @@ describe('validateCatalog', () => {
   });
 
   it('rejects an unknown category', () => {
-    const v = validateCatalog(
-      {
-        entries: [
-          skill({
-            category: 'misc' as unknown as CatalogEntry['category'],
-            path: 'skills/misc/alpha-skill',
-          }),
-        ],
-      },
-    );
+    const v = validateCatalog({
+      entries: [
+        skill({
+          category: 'misc' as unknown as CatalogEntry['category'],
+          path: 'skills/misc/alpha-skill',
+        }),
+      ],
+    });
     expect(v.some((x) => /unknown category "misc"/.test(x.message))).toBe(true);
   });
 
@@ -82,10 +80,7 @@ describe('validateCatalog', () => {
   });
 
   it('rejects unknown type', () => {
-    const v = validateCatalog(
-      { entries: [skill({ type: 'widget' as unknown as CatalogEntry['type'] })] },
-      sampleRoot,
-    );
+    const v = validateCatalog({ entries: [skill({ type: 'widget' as unknown as CatalogEntry['type'] })] }, sampleRoot);
     expect(v.length).toBeGreaterThan(0);
   });
 

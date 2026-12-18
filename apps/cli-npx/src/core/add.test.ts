@@ -46,10 +46,7 @@ describe('resolveAddTargets', () => {
   });
 
   it('returns all entries with { all: true }', () => {
-    expect(resolveAddTargets(catalog, [], { all: true }).map((e) => e.id)).toEqual([
-      'a-skill',
-      'b-prompt',
-    ]);
+    expect(resolveAddTargets(catalog, [], { all: true }).map((e) => e.id)).toEqual(['a-skill', 'b-prompt']);
   });
 
   it('throws when nothing is selected', () => {
@@ -117,21 +114,11 @@ describe('addItems', () => {
     const fetchItem = async () => {
       calls.push('fetch');
     };
-    const installSkill = async (
-      _src: string,
-      agent: string,
-      _scope: string,
-      id: string,
-    ): Promise<string> => {
+    const installSkill = async (_src: string, agent: string, _scope: string, id: string): Promise<string> => {
       calls.push(`skill:${id}:${agent}`);
       return `/dest/${agent}/${id}`;
     };
-    const installPrompt = async (
-      _src: string,
-      agent: string,
-      _scope: string,
-      id: string,
-    ): Promise<string> => {
+    const installPrompt = async (_src: string, agent: string, _scope: string, id: string): Promise<string> => {
       calls.push(`prompt:${id}:${agent}`);
       return `/dest/${agent}/${id}`;
     };
@@ -162,18 +149,10 @@ describe('addItems', () => {
     const fetchItem = async () => {
       fetches += 1;
     };
-    const installSkill = async (
-      _src: string,
-      agent: string,
-      _scope: string,
-      id: string,
-    ): Promise<string> => `/dest/${agent}/${id}`;
-    const installPrompt = async (
-      _src: string,
-      agent: string,
-      _scope: string,
-      id: string,
-    ): Promise<string> => `/dest/${agent}/${id}`;
+    const installSkill = async (_src: string, agent: string, _scope: string, id: string): Promise<string> =>
+      `/dest/${agent}/${id}`;
+    const installPrompt = async (_src: string, agent: string, _scope: string, id: string): Promise<string> =>
+      `/dest/${agent}/${id}`;
 
     const results = await addItems(resolveAddTargets(catalog, ['a-skill']), {
       owner: 'o',

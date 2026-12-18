@@ -35,7 +35,6 @@ export async function installSkill(
   return dest;
 }
 
-
 /**
  * Install a fetched prompt from `sourceDir` (its `PROMPT.md`) into the resolved destination,
  * rendered to the agent's format. `description` comes from the catalog entry.

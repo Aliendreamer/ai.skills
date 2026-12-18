@@ -51,9 +51,7 @@ export async function addCommand(ids: string[], opts: AddOptions): Promise<void>
       return;
     }
   } else {
-    const targets = opts.all
-      ? resolveAddTargets(catalog, [], { all: true })
-      : resolveAddTargets(catalog, ids);
+    const targets = opts.all ? resolveAddTargets(catalog, [], { all: true }) : resolveAddTargets(catalog, ids);
     let agents = flagAgents;
     if (agents.length === 0) {
       agents = await checkbox({
@@ -62,8 +60,7 @@ export async function addCommand(ids: string[], opts: AddOptions): Promise<void>
       });
       if (agents.length === 0) throw new Error('No agents selected');
     }
-    const scope =
-      opts.project || opts.global ? resolveScope(opts) : opts.yes ? 'project' : await promptScope();
+    const scope = opts.project || opts.global ? resolveScope(opts) : opts.yes ? 'project' : await promptScope();
     picked = { targets, agents, scope };
   }
 
@@ -79,8 +76,7 @@ export async function addCommand(ids: string[], opts: AddOptions): Promise<void>
 
 /** Interactive type → items → agents → scope wizard with one-step back navigation. */
 async function runWizard(catalog: Catalog, flagAgents: string[], opts: AddOptions): Promise<Picked | null> {
-  const scopeFromFlags: Scope | null =
-    opts.project || opts.global ? resolveScope(opts) : opts.yes ? 'project' : null;
+  const scopeFromFlags: Scope | null = opts.project || opts.global ? resolveScope(opts) : opts.yes ? 'project' : null;
 
   const active = new Set<WizardStep>(['type', 'items']);
   if (flagAgents.length === 0) active.add('agents');

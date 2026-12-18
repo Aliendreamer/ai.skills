@@ -28,9 +28,7 @@ const SKILL_ADAPTERS: Record<string, SkillAdapter> = {
   copilot: {
     scopes: ['project', 'global'],
     dest: (scope, id, b) =>
-      scope === 'project'
-        ? join(b.project, '.github', 'skills', id)
-        : join(b.home, '.copilot', 'skills', id),
+      scope === 'project' ? join(b.project, '.github', 'skills', id) : join(b.home, '.copilot', 'skills', id),
   },
   gemini: {
     scopes: ['project', 'global'],
@@ -50,12 +48,7 @@ const SKILL_ADAPTERS: Record<string, SkillAdapter> = {
 export const SINGLE_FILE_AGENTS = new Set(['cursor']);
 
 /** Resolve the on-disk destination for a skill, or throw if unsupported. */
-export function resolveSkillDestination(
-  agent: string,
-  scope: Scope,
-  id: string,
-  bases: Bases,
-): string {
+export function resolveSkillDestination(agent: string, scope: Scope, id: string, bases: Bases): string {
   const adapter = SKILL_ADAPTERS[agent];
   if (!adapter) {
     throw new Error(`Agent "${agent}" does not support skills`);
@@ -65,7 +58,6 @@ export function resolveSkillDestination(
   }
   return adapter.dest(scope, id, bases);
 }
-
 
 export type PromptFormat = 'md' | 'copilot' | 'toml';
 
@@ -80,8 +72,7 @@ const PROMPT_ADAPTERS: Record<string, PromptAdapter> = {
   claude: {
     scopes: ['project', 'global'],
     format: 'md',
-    dest: (scope, id, b) =>
-      join(scope === 'project' ? b.project : b.home, '.claude', 'commands', `${id}.md`),
+    dest: (scope, id, b) => join(scope === 'project' ? b.project : b.home, '.claude', 'commands', `${id}.md`),
   },
   codex: {
     scopes: ['global'],
@@ -91,8 +82,7 @@ const PROMPT_ADAPTERS: Record<string, PromptAdapter> = {
   cursor: {
     scopes: ['project', 'global'],
     format: 'md',
-    dest: (scope, id, b) =>
-      join(scope === 'project' ? b.project : b.home, '.cursor', 'commands', `${id}.md`),
+    dest: (scope, id, b) => join(scope === 'project' ? b.project : b.home, '.cursor', 'commands', `${id}.md`),
   },
   copilot: {
     scopes: ['project', 'global'],
@@ -105,8 +95,7 @@ const PROMPT_ADAPTERS: Record<string, PromptAdapter> = {
   gemini: {
     scopes: ['project', 'global'],
     format: 'toml',
-    dest: (scope, id, b) =>
-      join(scope === 'project' ? b.project : b.home, '.gemini', 'commands', `${id}.toml`),
+    dest: (scope, id, b) => join(scope === 'project' ? b.project : b.home, '.gemini', 'commands', `${id}.toml`),
   },
 };
 
@@ -119,12 +108,7 @@ function promptAdapterFor(agent: string): PromptAdapter {
 }
 
 /** Resolve the on-disk destination for a prompt, or throw if unsupported. */
-export function resolvePromptDestination(
-  agent: string,
-  scope: Scope,
-  id: string,
-  bases: Bases,
-): string {
+export function resolvePromptDestination(agent: string, scope: Scope, id: string, bases: Bases): string {
   const adapter = promptAdapterFor(agent);
   if (!adapter.scopes.includes(scope)) {
     throw new Error(`Agent "${agent}" supports ${adapter.scopes.join(', ')} scope only for prompts`);
