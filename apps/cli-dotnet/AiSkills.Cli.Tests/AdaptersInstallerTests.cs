@@ -60,7 +60,7 @@ public class AdaptersInstallerTests
         }
 
         var dest = Directory.CreateTempSubdirectory("dest-").FullName;
-        await Installer.ExtractSubpathAsync(tarball, topDir, "skills/my-skill", dest);
+        await Installer.ExtractSubpathAsync(tarball, "skills/my-skill", dest);
 
         Assert.Equal("wanted\n", File.ReadAllText(Path.Combine(dest, "SKILL.md")));
         Assert.True(File.Exists(Path.Combine(dest, "extra.txt")));
@@ -90,7 +90,6 @@ public class AdaptersInstallerTests
     [Fact]
     public async Task ExtractSubpath_RejectsPathTraversal()
     {
-        const string topDir = "ai.skills-main";
         var tarball = Path.Combine(Directory.CreateTempSubdirectory("tar-").FullName, "evil.tar.gz");
         await using (var fs = File.Create(tarball))
         await using (var gz = new GZipStream(fs, CompressionMode.Compress))
@@ -105,8 +104,46 @@ public class AdaptersInstallerTests
 
         var dest = Directory.CreateTempSubdirectory("dest-").FullName;
         await Assert.ThrowsAnyAsync<IOException>(
-            () => Installer.ExtractSubpathAsync(tarball, topDir, "skills/my-skill", dest));
+            () => Installer.ExtractSubpathAsync(tarball, "skills/my-skill", dest));
         Assert.False(File.Exists(Path.Combine(dest, "..", "..", "..", "escape.txt")));
+    }
+
+    [Fact]
+    public async Task ExtractSubpath_TopFolderNotRepoDashRef_StillExtracts()
+    {
+        // GitHub names a v-tag archive's folder without the v: ai.skills-1.0.0 for ref v1.0.0.
+        var tarball = await TarballOf("ai.skills-1.0.0", ("skills/my-skill/SKILL.md", "tagged\n"));
+
+        var dest = Directory.CreateTempSubdirectory("dest-").FullName;
+        await Installer.ExtractSubpathAsync(tarball, "skills/my-skill", dest);
+
+        Assert.Equal("tagged\n", File.ReadAllText(Path.Combine(dest, "SKILL.md")));
+    }
+
+    [Fact]
+    public async Task ExtractSubpath_MissingItem_ThrowsNamingSubpath()
+    {
+        var tarball = await TarballOf("ai.skills-main", ("skills/other/SKILL.md", "other\n"));
+
+        var dest = Directory.CreateTempSubdirectory("dest-").FullName;
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Installer.ExtractSubpathAsync(tarball, "skills/missing", dest));
+        Assert.Contains("skills/missing", ex.Message);
+    }
+
+    private static async Task<string> TarballOf(string topDir, params (string Path, string Body)[] files)
+    {
+        var src = Directory.CreateTempSubdirectory("src-").FullName;
+        foreach (var (path, body) in files)
+        {
+            Write(Path.Combine(src, topDir, path.Replace('/', Path.DirectorySeparatorChar)), body);
+        }
+
+        var tarball = Path.Combine(Directory.CreateTempSubdirectory("tar-").FullName, "a.tar.gz");
+        await using var fs = File.Create(tarball);
+        await using var gz = new GZipStream(fs, CompressionMode.Compress);
+        await TarFile.CreateFromDirectoryAsync(src, gz, includeBaseDirectory: false);
+        return tarball;
     }
 
     private static void Write(string path, string contents)

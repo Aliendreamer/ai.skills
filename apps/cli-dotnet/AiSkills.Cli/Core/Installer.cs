@@ -10,11 +10,14 @@ public static class Installer
 
     /// <summary>
     /// Extract only <paramref name="subpath"/> from a GitHub source tarball into
-    /// <paramref name="destDir"/>, stripping the <c>topDir/subpath/</c> prefix.
+    /// <paramref name="destDir"/>, stripping the archive's single top-level folder and
+    /// <c>subpath/</c>. The folder name is never computed from the ref: GitHub drops a tag's
+    /// leading <c>v</c> there. Throws when the archive holds no file under the subpath.
     /// </summary>
-    public static async Task ExtractSubpathAsync(string tarballPath, string topDir, string subpath, string destDir)
+    public static async Task ExtractSubpathAsync(string tarballPath, string subpath, string destDir)
     {
-        var prefix = $"{topDir}/{subpath}/";
+        var want = $"{subpath}/";
+        var files = 0;
         Directory.CreateDirectory(destDir);
         var destRoot = Path.GetFullPath(destDir + Path.DirectorySeparatorChar);
 
@@ -30,12 +33,13 @@ public static class Installer
                 continue;
             }
 
-            if (!entry.Name.StartsWith(prefix, StringComparison.Ordinal))
+            var slash = entry.Name.IndexOf('/');
+            if (slash <= 0 || !entry.Name.AsSpan(slash + 1).StartsWith(want, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            var relative = entry.Name[prefix.Length..];
+            var relative = entry.Name[(slash + 1 + want.Length)..];
             if (relative.Length == 0 || Path.IsPathRooted(relative) ||
                 relative.Split('/').Any(segment => segment == ".."))
             {
@@ -51,6 +55,12 @@ public static class Installer
 
             Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
             await entry.ExtractToFileAsync(outPath, overwrite: true);
+            files++;
+        }
+
+        if (files == 0)
+        {
+            throw new InvalidOperationException($"\"{subpath}\" was not found in the store archive");
         }
     }
 

@@ -30,7 +30,7 @@ public sealed class HttpItemFetcher(HttpClient http) : IItemFetcher
                 await response.Content.CopyToAsync(fs);
             }
 
-            await Installer.ExtractSubpathAsync(tarball, $"{repo}-{@ref}", subpath, destDir);
+            await Installer.ExtractSubpathAsync(tarball, subpath, destDir);
         }
         finally
         {

@@ -9,25 +9,32 @@ export function tarballUrl(owner: string, repo: string, ref = 'main'): string {
 }
 
 /**
- * Extract only `subpath` from a GitHub source tarball into `destDir`, stripping the
- * `<topDir>/<subpath>/` prefix so the item's files land directly in `destDir`.
- * `topDir` is the archive's single top-level folder, e.g. `ai.skills-main`.
+ * Extract only `subpath` from a GitHub source tarball into `destDir`, stripping the archive's
+ * single top-level folder (e.g. `ai.skills-main`, `ai.skills-1.0.0`) and `<subpath>/` so the
+ * item's files land directly in `destDir`. Throws when the archive holds no file under `subpath`.
  */
-export async function extractSubpath(
-  tarballPath: string,
-  topDir: string,
-  subpath: string,
-  destDir: string,
-): Promise<void> {
-  const prefix = `${topDir}/${subpath}/`;
-  const strip = prefix.split('/').filter(Boolean).length;
+export async function extractSubpath(tarballPath: string, subpath: string, destDir: string): Promise<void> {
+  const want = `${subpath}/`;
+  // The archive's top folder is never computed from the ref: GitHub drops a tag's leading `v` there.
+  const inItem = (path: string) => {
+    const slash = path.indexOf('/');
+    return slash > 0 && path.slice(slash + 1).startsWith(want);
+  };
+  let files = 0;
   await mkdir(destDir, { recursive: true });
   await tar.x({
     file: tarballPath,
     cwd: destDir,
-    strip,
-    filter: (path) => path.startsWith(prefix),
+    strip: 1 + subpath.split('/').filter(Boolean).length,
+    filter: (path, entry) => {
+      if (!inItem(path)) return false;
+      if ('type' in entry && entry.type === 'File') files++;
+      return true;
+    },
   });
+  if (files === 0) {
+    throw new Error(`"${subpath}" was not found in the store archive`);
+  }
 }
 
 /**
@@ -51,7 +58,7 @@ export async function fetchItem(
   const tarballPath = join(work, 'archive.tar.gz');
   try {
     await writeFile(tarballPath, Buffer.from(await res.arrayBuffer()));
-    await extractSubpath(tarballPath, `${repo}-${ref}`, subpath, destDir);
+    await extractSubpath(tarballPath, subpath, destDir);
   } finally {
     await rm(work, { recursive: true, force: true });
   }

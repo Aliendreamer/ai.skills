@@ -42,11 +42,30 @@ describe('extractSubpath', () => {
 
   it('extracts only the requested subpath with the prefix stripped', async () => {
     const dest = mkdtempSync(join(tmpdir(), 'dest-'));
-    await extractSubpath(tarball, topDir, 'skills/my-skill', dest);
+    await extractSubpath(tarball, 'skills/my-skill', dest);
 
     expect(readFileSync(join(dest, 'SKILL.md'), 'utf8')).toBe('wanted skill\n');
     expect(existsSync(join(dest, 'extra.txt'))).toBe(true);
     expect(existsSync(join(dest, 'other-skill'))).toBe(false);
     expect(existsSync(join(dest, 'skills'))).toBe(false);
+  });
+
+  it("extracts when the top folder is not <repo>-<ref> (GitHub drops a tag's leading v)", async () => {
+    const root = mkdtempSync(join(tmpdir(), 'src-'));
+    const top = 'ai.skills-1.0.0';
+    mkdirSync(join(root, top, 'skills', 'my-skill'), { recursive: true });
+    writeFileSync(join(root, top, 'skills', 'my-skill', 'SKILL.md'), 'tagged\n');
+    const tagged = join(mkdtempSync(join(tmpdir(), 'tar-')), 'archive.tar.gz');
+    await tar.c({ gzip: true, file: tagged, cwd: root }, [top]);
+
+    const dest = mkdtempSync(join(tmpdir(), 'dest-'));
+    await extractSubpath(tagged, 'skills/my-skill', dest);
+
+    expect(readFileSync(join(dest, 'SKILL.md'), 'utf8')).toBe('tagged\n');
+  });
+
+  it('throws, naming the subpath, when the archive has no such item', async () => {
+    const dest = mkdtempSync(join(tmpdir(), 'dest-'));
+    await expect(extractSubpath(tarball, 'skills/missing', dest)).rejects.toThrow(/skills\/missing/);
   });
 });
