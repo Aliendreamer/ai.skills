@@ -726,6 +726,33 @@
       "path": "skills/agent-setup/skill-optimizer"
     },
     {
+      "id": "upgrade-linux",
+      "type": "skill",
+      "description": "Use when upgrading an Ubuntu or Debian machine (WSL or not): routine apt upgrades and the jump to the latest Ubuntu LTS, in a fixed order, plus troubleshooting when an upgrade fails or is hijacked. Covers do-release-upgrade refusing to run (Prompt=never, the WSL default), 'No new release found', held packages, pins and third-party sources that install an older or newer version, leftovers of an earlier failed attempt, 'trying to overwrite ... which is also in package' file conflicts, interrupted dpkg runs and dpkg lock errors. Bundles a read-only pre-flight script, upgrade-check.sh. Every sudo step and wsl --shutdown is handed to the user. Trigger terms - upgrade ubuntu, update linux, apt upgrade, full-upgrade, do-release-upgrade, upgrade to latest lts, release upgrade fails, package conflict, held back, dpkg error, trying to overwrite, Prompt=never, upgrade wsl ubuntu.",
+      "tags": [
+        "linux",
+        "ubuntu",
+        "debian",
+        "wsl",
+        "apt",
+        "upgrade",
+        "do-release-upgrade",
+        "lts",
+        "dpkg",
+        "troubleshooting"
+      ],
+      "agents": [
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot"
+      ],
+      "version": "0.1.0",
+      "category": "workflow",
+      "path": "skills/workflow/upgrade-linux"
+    },
+    {
       "id": "use-effect-guard",
       "type": "skill",
       "description": "Audit useEffect calls in src/ and flag any that are not synchronizing with an external system. Use after a change session as a quality gate, or when adding/reviewing components that use useEffect.",

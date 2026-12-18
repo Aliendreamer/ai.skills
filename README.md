@@ -158,6 +158,8 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 - `cleanup-local-windows` — free disk on the Windows host; deletes user caches/build output, hands off admin steps.
 - `setup-wsl` — one-time WSL machine setup: `.wslconfig` RAM/disk limits, systemd + fstrim, Docker log and
   build-cache caps; merges into existing config, hands off sudo steps.
+- `upgrade-linux` — upgrade Ubuntu/Debian (WSL or not) to the latest LTS in order, with a read-only pre-flight check
+  and fixes for `Prompt=never`, hijacking sources and pins, and old-package file conflicts; hands off sudo steps.
 
 `frontend` — UI, TV and React:
 
