@@ -1,3 +1,18 @@
+## 1.1.0 (2026-12-18)
+
+### 🚀 Features
+
+- **skills:** add upgrade-linux skill ([09c570f](https://github.com/Aliendreamer/ai.skills/commit/09c570f))
+
+### 🩹 Fixes
+
+- **cli:** install from tag refs and fail on missing items ([c9a9209](https://github.com/Aliendreamer/ai.skills/commit/c9a9209))
+- **skills:** pin setup-flow installs and stop it changing the machine ([df42bf7](https://github.com/Aliendreamer/ai.skills/commit/df42bf7))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 # 1.0.0 (2026-12-14)
 
 ### 🚀 Features
