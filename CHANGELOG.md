@@ -1,3 +1,26 @@
+## 1.2.0 (2026-12-22)
+
+### 🚀 Features
+
+- **prompts:** add fastify-webapi and a backend choice in nx-monorepo ([63494ac](https://github.com/Aliendreamer/ai.skills/commit/63494ac))
+- **skills:** enforce quality gates and set up stack tooling in the prompts ([43275de](https://github.com/Aliendreamer/ai.skills/commit/43275de))
+- **skills:** wire the quality gate and .NET plugins in setup-flow ([e770cfb](https://github.com/Aliendreamer/ai.skills/commit/e770cfb))
+- **skills:** add container-setup and move Docker limits out of setup-wsl ([bc8b728](https://github.com/Aliendreamer/ai.skills/commit/bc8b728))
+- **skills:** point setup-flow at container-setup and the new setup-wsl ([5eaf364](https://github.com/Aliendreamer/ai.skills/commit/5eaf364))
+
+### 🩹 Fixes
+
+- **prompts:** make the .NET gate fail on warnings every time ([b1eff81](https://github.com/Aliendreamer/ai.skills/commit/b1eff81))
+- **prompts:** reject id tokens and encode returnTo in dotnet-webapi ([0f81f1d](https://github.com/Aliendreamer/ai.skills/commit/0f81f1d))
+- **skills:** close gaps in container-setup's image check and config writes ([36603dd](https://github.com/Aliendreamer/ai.skills/commit/36603dd))
+- **skills:** read image layers to the end and report keys in library folders ([189c2a4](https://github.com/Aliendreamer/ai.skills/commit/189c2a4))
+- **skills:** move setup-flow's machine-setup pin to the fixed container-setup ([1b047bf](https://github.com/Aliendreamer/ai.skills/commit/1b047bf))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+- Teodor
+
 ## 1.1.0 (2026-12-18)
 
 ### 🚀 Features
