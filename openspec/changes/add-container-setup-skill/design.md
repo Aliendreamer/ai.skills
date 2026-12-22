@@ -147,7 +147,11 @@ failures, 1 with failures and 2 on wrong usage.
   reason fails.
 - **Development images:** `*.dev.Dockerfile`, or a `# check: dev` comment.
 - **`--image`** reads every layer of the saved image, so a file that a later layer deletes is still found. It looks
-  under the image's `WORKDIR` only, so the base image's own certificates don't count.
+  at the whole image, not only `WORKDIR`. Only certificates in the system's certificate and library folders, and files
+  inside installed packages, are skipped. A private key in a certificate folder still counts. It fails when a layer
+  cannot be read, instead of passing an image it did not fully see.
+- **Exceptions for `--image`** are full image paths (`allow=/app/certs/ca.crt reason`), because a context path does not
+  say where the file lands and a name match would let other files through.
 - Secret values are never printed.
 
 ### Config at runtime

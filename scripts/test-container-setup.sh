@@ -75,6 +75,7 @@ file_has() { grep -qF -- "$2" "$1"; }
 file_lacks() { [ -f "$1" ] && ! grep -qE -- "$2" "$1"; }
 no_file() { [ ! -e "$1" ]; }
 no_backup() { ! compgen -G "$1.bak-*" > /dev/null; }
+mode_is() { [ "$(stat -c %a "$2")" = "$1" ]; }
 has_backup() { compgen -G "$1.bak-*" > /dev/null; }
 
 test_limits() {
@@ -142,6 +143,21 @@ test_limits() {
     run bash "$L" --root "$ROOT" --apply-system
     check "no size options for journald" json log-opts null
     check "own gc policy left alone" json builder/gc/defaultMaxUsedSpace null
+
+    new_case; disk 1000; docker_stub 29.1.0; user_systemd
+    DJ="$ROOT/etc/docker/daemon.json"; mkdir -p "$ROOT/etc/docker"
+    printf '{"proxies":{"http-proxy":"http://user:hunter2@proxy:80"}}' > "$DJ"; chmod 600 "$DJ"
+    run bash "$L" --root "$ROOT"
+    check "preview does not print other settings" lacks 'hunter2'
+    check "preview says other settings are kept" has 'proxies'
+    run bash "$L" --root "$ROOT" --apply-system
+    check "apply does not print other settings" lacks 'hunter2'
+    check "other settings kept" json proxies/http-proxy '"http://user:hunter2@proxy:80"'
+    check "file mode kept" mode_is 600 "$DJ"
+    check "backup mode kept" mode_is 600 "$DJ".bak-*
+    new_case; disk 1000; docker_stub 29.1.0; user_systemd; DJ="$ROOT/etc/docker/daemon.json"
+    run bash "$L" --root "$ROOT" --apply-system
+    check "new file is readable" mode_is 644 "$DJ"
 
     new_case; disk 1000; docker_stub 29.1.0; user_systemd
     DJ="$ROOT/etc/docker/daemon.json"; mkdir -p "$ROOT/etc/docker"; printf '{broken' > "$DJ"
@@ -389,6 +405,17 @@ ENV DB_PASSWORD=hunter2"; ci
     node_app "$RUNTIME
 ENV TOKEN_FILE=/run/secrets/t TOKEN_COUNT=5"; ci
     check "secret file path is fine" code 0
+    node_app "$RUNTIME
+ARG NPM_TOKEN
+ENV NPM_TOKEN=\$NPM_TOKEN"; ci
+    check "build argument copied into ENV fails" has 'ENV NPM_TOKEN puts'
+    node_app "$RUNTIME
+ENV API_KEY=\${API_KEY:-hunter2}"; ci
+    check "default value in ENV fails" has 'ENV API_KEY puts'
+    check "default value not printed" lacks 'hunter2'
+    node_app "$RUNTIME
+ENV API_KEY=\$UNDECLARED"; ci
+    check "reference to nothing is empty, so fine" code 0
 
     node_app; mkdir -p "$CASE/repo/docker"; mv "$CASE/repo/Dockerfile" "$CASE/repo/docker/api.Dockerfile"
     put docker/compose.yml 'services:
@@ -439,6 +466,75 @@ PY
     check "image size shown" has '52.4 MB'
     ci --image good
     check "clean image passes" code 0
+
+    saves() { stub docker "case \$1 in info) exit 0 ;; image) echo 52428800 ;; save) cat \"$WORK/\$2.tar\" ;; esac"; }
+    # image NAME WORKDIR ENTRY... : a saved image with one layer. ENTRY is PATH or PATH=CONTENT.
+    # LAYER=broken|cut|gzip|missing|empty changes how that layer is stored.
+    image() {
+        LAYER=${LAYER:-} python3 - "$WORK/$1.tar" "${@:2}" <<'PY'
+import gzip, io, json, os, sys, tarfile
+def add(t, name, data):
+    i = tarfile.TarInfo(name); i.size = len(data); t.addfile(i, io.BytesIO(data))
+how, b = os.environ["LAYER"], io.BytesIO()
+with tarfile.open(fileobj=b, mode="w") as t:
+    for e in sys.argv[3:]:
+        n, _, c = e.partition("=")
+        add(t, n, (c or "x").encode())
+data = b.getvalue()
+data = {"broken": b"\x28\xb5\x2f\xfd" + b"z" * 2000, "gzip": gzip.compress(data), "cut": gzip.compress(data)[:-40]}.get(how, data)
+ids = ["sha256:1", "sha256:2", "sha256:2"] if how == "empty" else ["sha256:1"]
+with tarfile.open(sys.argv[1], "w") as t:
+    add(t, "blobs/sha256/c", json.dumps({"os": "linux", "config": {"WorkingDir": sys.argv[2]}, "rootfs": {"diff_ids": ids}}).encode())
+    if how != "missing": add(t, "blobs/sha256/1", data)
+    if how == "empty":
+        e = io.BytesIO(); tarfile.open(fileobj=e, mode="w").close(); add(t, "blobs/sha256/2", e.getvalue())
+        # What buildx attaches: a config for no platform, whose layer is JSON.
+        add(t, "blobs/sha256/a", json.dumps({"os": "unknown", "config": {}, "rootfs": {"diff_ids": ["sha256:9"]}}).encode())
+        add(t, "blobs/sha256/9", b'{"_type":"in-toto"}')
+    add(t, "VERSION", b"1.0")
+PY
+    }
+    for how in broken cut missing; do
+        LAYER=$how image "$how" /app app/server.js; ci --image "$how"
+        check "layer $how: fails" code 1
+        check "layer $how: says why" has 'could not be read'
+    done
+    LAYER=gzip image gz /app app/.env; ci --image gz
+    check "compressed layer is read" has '/app/.env'
+    LAYER=empty image empty /app app/server.js; ci --image empty
+    check "empty, repeated and attestation layers are fine" code 0
+
+    image spread /app srv/other/appsettings.json root/.ssh/id_rsa root/.env etc/nginx/certs/site.key usr/share/nginx/html/.env \
+        '{odd}/x' "etc/ssl/private/site.pem=-----BEGIN PRIVATE KEY-----"
+    ci --image spread
+    for p in srv/other/appsettings.json root/.ssh/id_rsa root/.env etc/nginx/certs/site.key usr/share/nginx/html/.env \
+        etc/ssl/private/site.pem; do
+        check "outside WORKDIR: /$p" has "/$p "
+    done
+    image system /app etc/ssl/certs/ca.pem etc/ssl1.1/cert.pem etc/pki/tls/cert.pem usr/share/ca-certificates/m/a.crt \
+        usr/local/share/ca-certificates/own.crt usr/local/lib/python3.13/test/k.pem usr/lib/python3/dist-packages/certifi/cacert.pem
+    ci --image system
+    check "the system's own certificates are fine" code 0
+
+    image creds /app 'app/.npmrc=//r.io/:_authToken=hunter2' \
+        'root/.nuget/NuGet/NuGet.Config=<add key="ClearTextPassword" value="hunter2" />'
+    ci --image creds
+    check "token in a layer's .npmrc fails" has '/app/.npmrc'
+    check "password in a layer's NuGet.Config fails" has '/root/.nuget/NuGet/NuGet.Config'
+    check "layer credential not printed" lacks 'hunter2'
+    image nocreds /app 'app/.npmrc=save-exact=true'; ci --image nocreds
+    check ".npmrc without a credential is fine" code 0
+
+    node_app "# check: allow=certs/ca.crt public company CA
+$RUNTIME"; saves
+    image same /app app/private/ca.crt; ci --image same
+    check "allow does not cover another file with that name" code 1
+    check "says how to allow an image path" has 'allow=/app/private/ca.crt'
+    node_app "# check: allow=/app/certs/ca.crt public company CA
+$RUNTIME"; saves
+    image own /app app/certs/ca.crt; ci --image own
+    check "allowed image path passes" code 0
+
     stub docker 'case $1 in info) exit 0 ;; *) exit 1 ;; esac'; ci --image gone
     check "unknown image fails" code 1
 }

@@ -69,6 +69,11 @@ existing file before changing it.
 - **WHEN** Docker rejects the merged config
 - **THEN** the original file is unchanged and the error is shown
 
+#### Scenario: Existing file holds a credential
+
+- **WHEN** `daemon.json` has mode 600 and a proxy URL with a password
+- **THEN** the preview does not print that setting's value, and the written file and its backup keep mode 600
+
 ### Requirement: The user runs root steps and Docker restarts
 
 The agent SHALL NOT run `sudo` or restart Docker. It SHALL hand those steps over as one exact command and first name
@@ -133,7 +138,7 @@ size.
 
 ### Requirement: App config never enters an image
 
-The check SHALL fail when app config or a secret can reach a build context or is in a built image's app directory. This
+The check SHALL fail when app config or a secret can reach a build context or is in any layer of a built image. This
 covers `.env` files, every `appsettings*.json`, other known app config names, keys and certificates. Build manifests
 and server config such as `nginx.conf` are allowed. A file MAY be allowed by name with a written reason.
 
@@ -161,6 +166,26 @@ and server config such as `nginx.conf` are allowed. A file MAY be allowed by nam
 
 - **WHEN** a Dockerfile sets a password or token value with `ENV` or `ARG`
 - **THEN** the check fails, names the line without printing the value, and points to build secrets
+
+#### Scenario: Build argument copied into the environment
+
+- **WHEN** a Dockerfile declares `ARG NPM_TOKEN` and sets `ENV NPM_TOKEN=$NPM_TOKEN`
+- **THEN** the check fails, because the value is stored in the image
+
+#### Scenario: Config outside the working directory
+
+- **WHEN** a built image has `WORKDIR /app` and a layer contains `/srv/other/appsettings.json` or `/root/.ssh/id_rsa`
+- **THEN** the check fails and names the path
+
+#### Scenario: Unreadable layer
+
+- **WHEN** a layer of the image is damaged, missing or in a format the check cannot read
+- **THEN** the check fails and says the image was not fully checked
+
+#### Scenario: Exception for one file
+
+- **WHEN** `/app/certs/ca.crt` is allowed and the image also contains `/app/private/ca.crt`
+- **THEN** the check fails for the second file only
 
 ### Requirement: Ignore file is correct
 

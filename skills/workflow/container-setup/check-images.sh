@@ -11,14 +11,15 @@
 #   # check: context=DIR           build context, relative to the Dockerfile (otherwise: compose files, then its folder)
 #   # check: dev                   development image: build tools are fine (*.dev.Dockerfile is always one)
 #   # check: allow=PATH reason     let this context path through (globs work); the reason is required
+#   # check: allow=/PATH reason    the same for --image: the full path inside the image
 #   # check: allow=toolchain reason
 set -uo pipefail
 
-case "${1:-}" in -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+case "${1:-}" in -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 command -v python3 >/dev/null 2>&1 || { echo "python3 is required." >&2; exit 2; }
 
 exec python3 -I /dev/fd/3 "$@" 3<<'PY'
-import fnmatch, io, json, os, re, shlex, shutil, subprocess, sys, tarfile
+import fnmatch, io, json, lzma, os, re, shlex, shutil, subprocess, sys, tarfile, zlib
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", ".nx", ".next", "bin", "obj", "dist", "vendor"}
 FIX_ENV = "**/.env*  (then !**/.env.example)"
@@ -150,14 +151,20 @@ def config_kind(rel, in_project):
     return None
 
 
-def holds_credentials(path):
-    low = os.path.basename(path).lower()
-    if low not in (".npmrc", "nuget.config"):
+CREDENTIAL_FILES = (".npmrc", "nuget.config")
+
+
+def file_holds_credentials(path):
+    if os.path.basename(path).lower() not in CREDENTIAL_FILES:
         return False
     try:
-        text = open(path, encoding="utf-8", errors="replace").read()
+        return holds_credentials(path, open(path, encoding="utf-8", errors="replace").read())
     except OSError:
         return False
+
+
+def holds_credentials(path, text):
+    low = os.path.basename(path).lower()
     if low == ".npmrc":
         found = re.findall(r"^[^#;\n]*(?:_authToken|_auth|_password)\s*=\s*(\S+)", text, re.M)
         return any(not v.strip("\"'").startswith("${") for v in found)
@@ -398,7 +405,7 @@ def check_context(r, root, df, ctx):
         if kind:
             leaked.add(kind[1])
             r.fail(ig_name, f"{f} ({kind[0]}) can get into the image. Add {kind[1]} and {MOUNT}")
-        elif holds_credentials(os.path.join(ctx, f)):
+        elif file_holds_credentials(os.path.join(ctx, f)):
             r.fail(ig_name, f"{f} holds a credential. Move it to a variable or a build secret (--secret)")
 
     # Pass 2: files that may exist on another machine but not in this checkout.
@@ -462,10 +469,18 @@ def parents(path):
         yield path
 
 
+def may_have_value(value, declared):
+    """False only when value is sure to be empty: nothing, or references to names this Dockerfile never declares."""
+    def known(m):
+        return "x" if (m.group(1) or m.group(3)) in declared else m.group(2) or ""
+    return bool(re.sub(r"\$\{(\w+)(?::?[-+]([^}]*))?\}|\$(\w+)", known, value))
+
+
 def check_dockerfile(r, root, df):
     here = os.path.relpath(df.path, root)
     for n, path in df.bad_allow:
         r.fail(f"{here}:{n}", f"allow={path} needs a reason after the path")
+    declared = {t.split("=", 1)[0] for _, word, rest in df.steps if word in ("ARG", "ENV") for t in rest.split()}
     for n, word, rest in df.steps:
         if word not in ("ENV", "ARG"):
             continue
@@ -479,7 +494,7 @@ def check_dockerfile(r, root, df):
             name, eq, value = t.partition("=")
             if not secret_name(name):
                 continue
-            if value and not value.startswith("$") and not re.fullmatch(r"true|false|\d+", value, re.I):
+            if may_have_value(value, declared) and not re.fullmatch(r"true|false|\d+", value, re.I):
                 r.fail(f"{here}:{n}", f"{word} {name} puts a secret in the image. Use RUN --mount=type=secret with --secret, or set it when the container starts")
             elif word == "ARG" and not value:
                 r.warn(f"{here}:{n}", f"ARG {name}: build arguments stay readable in the image history. Use --secret")
@@ -505,7 +520,46 @@ def find_engine():
     sys.exit(1)
 
 
-SYSTEM = ("bin/", "boot/", "dev/", "etc/", "lib/", "lib64/", "proc/", "root/.", "run/", "sbin/", "sys/", "usr/", "var/")
+# Packages of a language or the system: their own sample config and test keys are not the app's.
+PACKAGE_DIRS = {"node_modules", "site-packages", "dist-packages", "gems"}
+# Where base images keep certificates and libraries. Only certificates are excused here, never .env, appsettings or SSH keys.
+CERT_DIRS = ("etc/ssl/", "etc/ssl1.1/", "etc/pki/", "etc/ca-certificates/", "usr/local/share/ca-certificates/")
+LIB_DIRS = ("lib/", "lib64/", "usr/lib/", "usr/lib64/", "usr/local/lib/", "usr/share/")
+MAX_READ = 1_000_000
+
+
+def layer_problem(path, text, workdirs):
+    """What is wrong with this file of a layer, as (what it is, how to fix it), else None. text is None unless needed."""
+    parts = path.split("/")
+    if PACKAGE_DIRS & set(parts) or parts[-1].startswith(".wh."):
+        return None
+    if parts[-1].lower() in CREDENTIAL_FILES:
+        return ("holds a credential", "Use a build secret (--secret)") if holds_credentials(path, text or "") else None
+    kind = config_kind(path, os.path.dirname(path) in workdirs)
+    if not kind:
+        return None
+    if kind[0] == "key or certificate" and not any(w and path.startswith(w + "/") for w in workdirs):
+        if path.startswith(LIB_DIRS) and not path.startswith("usr/share/nginx/"):
+            return None
+        if path.startswith(CERT_DIRS) and path.lower().endswith((".pem", ".crt", ".cer")) and "PRIVATE KEY" not in (text or ""):
+            return None
+    return kind[0], f"Exclude it with {kind[1]} and {MOUNT}"
+
+
+def read_layer(blob, files):
+    """Add the layer's files to files (path -> text, for the few that are read). False when it cannot be read to the end."""
+    try:
+        with tarfile.open(fileobj=blob, mode="r|*") as layer:
+            for x in layer:
+                if not (x.isfile() or x.issym() or x.islnk()):
+                    continue
+                path, text = os.path.normpath(x.name).lstrip("/"), None
+                if x.isfile() and (os.path.basename(path).lower() in CREDENTIAL_FILES or path.startswith(CERT_DIRS)):
+                    text = layer.extractfile(x).read(MAX_READ).decode(errors="replace")
+                files.setdefault(path, set()).add(text)
+        return True
+    except (tarfile.TarError, EOFError, OSError, zlib.error, lzma.LZMAError):
+        return False
 
 
 def check_image(r, engine, name, allow):
@@ -513,7 +567,7 @@ def check_image(r, engine, name, allow):
     cmd = {"docker": ["docker", "save", name], "podman": ["podman", "save", "--format", "docker-archive", name],
            "buildah": ["buildah", "push", name, "docker-archive:/dev/stdout"]}[engine]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    paths, configs = set(), []
+    files, configs, layers, blobs = {}, [], set(), 0
     try:
         with tarfile.open(fileobj=p.stdout, mode="r|") as outer:
             for m in outer:
@@ -521,20 +575,20 @@ def check_image(r, engine, name, allow):
                     continue
                 f = outer.extractfile(m)
                 head = f.read(1)
-                if head in b"{[":
-                    if m.size < 8_000_000:
-                        try:
-                            doc = json.loads(head + f.read())
-                        except ValueError:
-                            continue
-                        if isinstance(doc, dict) and "rootfs" in doc:
+                blob = Rejoin(head, f)
+                if head in b"{[" and m.size < 8_000_000:
+                    data = head + f.read()
+                    try:
+                        doc = json.loads(data)
+                    except ValueError:
+                        blob = io.BytesIO(data)   # a layer whose first file name starts with a bracket
+                    else:
+                        # os "unknown" is what buildx attaches about the build, not an image.
+                        if isinstance(doc, dict) and "rootfs" in doc and doc.get("os") != "unknown":
                             configs.append(doc.get("config") or {})
-                    continue
-                try:
-                    with tarfile.open(fileobj=Rejoin(head, f), mode="r|*") as layer:
-                        paths.update(os.path.normpath(x.name).lstrip("/") for x in layer if x.isfile() or x.issym())
-                except tarfile.TarError:
-                    continue
+                            layers.update(doc["rootfs"].get("diff_ids") or [])
+                        continue
+                blobs += read_layer(blob, files)
     except tarfile.TarError:
         pass
     p.stdout.close()
@@ -542,16 +596,13 @@ def check_image(r, engine, name, allow):
     if p.wait() != 0 or not configs:
         r.fail(name, f"could not read the image with {engine}: {err or 'unexpected format'}")
         return
+    if blobs < len(layers):
+        r.fail(name, f"{len(layers) - blobs} of {len(layers)} layers could not be read, so the image is not fully checked")
     workdirs = {(c.get("WorkingDir") or "/").strip("/") for c in configs}
-    for path in sorted(paths):
-        parts = path.split("/")
-        if "node_modules" in parts or "site-packages" in parts or os.path.basename(path).startswith(".wh."):
-            continue
-        if not any(path.startswith(w + "/") if w else not path.startswith(SYSTEM) for w in workdirs):
-            continue
-        kind = config_kind(path, os.path.dirname(path) in workdirs)
-        if kind and not any(path == a or path.endswith("/" + a) or os.path.basename(path) == os.path.basename(a) for a in allow):
-            r.fail(name, f"/{path} ({kind[0]}) is in a layer. Exclude it with {kind[1]} and {MOUNT}")
+    for path in sorted(files):
+        problem = next(filter(None, (layer_problem(path, text, workdirs) for text in files[path])), None)
+        if problem and not any(fnmatch.fnmatchcase("/" + path, a) for a in allow):
+            r.fail(name, f"/{path} ({problem[0]}) is in a layer. {problem[1]}, or accept it with # check: allow=/{path} reason")
     for key in sorted({e.split("=", 1)[0] for c in configs for e in c.get("Env") or [] if e.split("=", 1)[-1]}):
         if secret_name(key):
             r.fail(name, f"environment variable {key} is stored in the image. Set it when the container starts")
@@ -638,7 +689,7 @@ def main(argv):
         check_dockerfile(r, root, df)
     if images:
         engine = find_engine()
-        allow = [a for df in dockerfiles for a in df.allow if a != "toolchain"]
+        allow = [a for df in dockerfiles for a in df.allow if a.startswith("/")]
         for name in images:
             print(f"==> image {name} ({engine})")
             check_image(r, engine, name, allow)

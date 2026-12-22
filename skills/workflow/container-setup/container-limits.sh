@@ -80,14 +80,16 @@ show_diff() {
 
 cmp_same() { [[ -e "$2" ]] && diff -q "$1" "$2" >/dev/null; }
 
-# install_file SUDO PROPOSED TARGET : backup (if it exists) then install.
+# install_file SUDO PROPOSED TARGET : backup (if it exists) then write. An existing file keeps its mode and owner.
 install_file() {
   local sudo=$1 new=$2 target=$3
   if [[ -e "$target" ]]; then
     $sudo cp -p "$target" "$target.bak-$STAMP" || return 1
     echo "  backup: $target.bak-$STAMP"
+    $sudo cp "$new" "$target" || return 1
+  else
+    $sudo mkdir -p "$(dirname "$target")" && $sudo install -m 644 "$new" "$target" || return 1
   fi
-  $sudo mkdir -p "$(dirname "$target")" && $sudo install -m 644 "$new" "$target" || return 1
   echo "  wrote:  $target"
 }
 
@@ -139,7 +141,10 @@ def stop(msg):
     print(f"  {msg}", file=sys.stderr)
     sys.exit(2)
 
-text = open(src, encoding="utf-8").read() if os.path.exists(src) else ""
+try:
+    text = open(src, encoding="utf-8").read() if os.path.exists(src) else ""
+except OSError as e:
+    stop(f"{src} cannot be read, nothing written: {e.strerror}")
 try:
     data = json.loads(text) if text.strip() else {}
 except json.JSONDecodeError as e:
@@ -206,6 +211,11 @@ else:
             if size(keep) > size(lookup(gc + ("defaultMaxUsedSpace",))):
                 print("  WARNING: that minimum is higher than the maximum. Lower or remove it")
 
+# Names only: other settings can hold credentials, such as a proxy URL with a password.
+others = [k for k in data if k not in ("log-driver", "log-opts", "builder")]
+if changed and others:
+    print(f"  other settings are kept as they are: {', '.join(others)}")
+
 if changed:
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
@@ -262,7 +272,6 @@ if $DOCKER; then
         fi
         names=$(running_containers)
         if [[ $MODE == preview ]] && $valid; then
-          show_diff "$DAEMON_JSON" "$WORK/daemon.json"
           if [[ -n "$names" ]]; then
             echo "  Applying restarts Docker, which stops these running containers: $names"
           elif [[ -z "$docker_info" ]]; then

@@ -83,9 +83,13 @@ tools in the final stage. Exceptions go in the Dockerfile and need a reason:
 
 ```dockerfile
 # check: allow=certs/company-ca.crt public CA certificate
+# check: allow=/app/certs/company-ca.crt public CA certificate
 # check: allow=toolchain this image is the CI builder
 # check: dev
 ```
+
+A path without a leading `/` is a file in the build context. With one, it is the full path inside the image, for
+`--image`. An exception never covers another file that only has the same name.
 
 `nginx.conf`, `package.json`, `.csproj` and similar files are allowed: they set up the server or the build, not the
 app. `.npmrc` and `nuget.config` are allowed unless they hold a credential.
