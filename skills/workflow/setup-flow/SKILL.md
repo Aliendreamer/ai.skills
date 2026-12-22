@@ -108,7 +108,7 @@ either pin, or swap them for `@latest` / `main`:
 ```bash
 npx -y @aliendreamer/ai-skills@1.0.0 add developer-flow context-hooks web-security-audit \
   llm-setup-audit md-files-audit [audit-package-version] [azure-devops-workflow] \
-  --ref 43275de0cfbd63750ff29063abfb5b50a42bcbd4 \
+  --ref b1eff815e3b42e712e67baea7504e33b8744046b \
   --agent <resolved-agent> --project --yes
 ```
 
@@ -661,7 +661,7 @@ files or services. It only points the user at the skill that does.
 
    ```bash
    npx -y @aliendreamer/ai-skills@1.0.0 add setup-wsl \
-     --ref 43275de0cfbd63750ff29063abfb5b50a42bcbd4 --agent <resolved-agent> --global --yes
+     --ref b1eff815e3b42e712e67baea7504e33b8744046b --agent <resolved-agent> --global --yes
    ```
 
    Do not run it, and do not continue into `setup-wsl` from here.
