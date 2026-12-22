@@ -18,7 +18,7 @@ metadata:
   type: skill
   tags: [setup, onboarding, workflow, agent-config, developer-flow, serena, settings]
   agents: [claude, codex, cursor, gemini, copilot]
-  version: 0.10.0
+  version: 0.10.1
   author: Aliendreamer
 ---
 
@@ -669,7 +669,7 @@ files or services. It only points the user at the skill that does.
 
    ```bash
    npx -y @aliendreamer/ai-skills@1.0.0 add [setup-wsl] [container-setup] \
-     --ref 36603dda8431934d78aed06cfe09d2bc6a31251f --agent <resolved-agent> --global --yes
+     --ref 189c2a47fd00e5fbb2b1ff6c01992961adc69faf --agent <resolved-agent> --global --yes
    ```
 
    Do not run it, and do not continue into either skill from here.
