@@ -469,19 +469,26 @@ PY
 
     saves() { stub docker "case \$1 in info) exit 0 ;; image) echo 52428800 ;; save) cat \"$WORK/\$2.tar\" ;; esac"; }
     # image NAME WORKDIR ENTRY... : a saved image with one layer. ENTRY is PATH or PATH=CONTENT.
-    # LAYER=broken|cut|gzip|missing|empty changes how that layer is stored.
+    # LAYER=broken|cut|gzip|zstd|members|header|after|noend|xz|missing|empty changes how that layer is stored.
     image() {
         LAYER=${LAYER:-} python3 - "$WORK/$1.tar" "${@:2}" <<'PY'
-import gzip, io, json, os, sys, tarfile
+import gzip, io, json, lzma, os, sys, tarfile
 def add(t, name, data):
     i = tarfile.TarInfo(name); i.size = len(data); t.addfile(i, io.BytesIO(data))
 how, b = os.environ["LAYER"], io.BytesIO()
+if how == "zstd": from compression import zstd
 with tarfile.open(fileobj=b, mode="w") as t:
     for e in sys.argv[3:]:
         n, _, c = e.partition("=")
         add(t, n, (c or "x").encode())
 data = b.getvalue()
-data = {"broken": b"\x28\xb5\x2f\xfd" + b"z" * 2000, "gzip": gzip.compress(data), "cut": gzip.compress(data)[:-40]}.get(how, data)
+data = {"broken": b"\x28\xb5\x2f\xfd" + b"z" * 2000, "gzip": gzip.compress(data), "cut": gzip.compress(data)[:-40], "xz": lzma.compress(data),
+        # One gzip member per file, as eStargz layers have. Each file here is a header block and a content block.
+        "members": b"".join(gzip.compress(data[i:i + 1024]) for i in range(0, len(data), 1024)),
+        "header": data[:1024] + b"\x01" * 512 + data[1536:],     # the second file's header is damaged
+        "after": data + data,                                    # a second archive behind the end marker
+        "noend": data[:1024 * len(sys.argv[3:])]}.get(how, data)  # no end marker, which Docker accepts
+if how == "zstd": data = zstd.compress(data)
 ids = ["sha256:1", "sha256:2", "sha256:2"] if how == "empty" else ["sha256:1"]
 with tarfile.open(sys.argv[1], "w") as t:
     add(t, "blobs/sha256/c", json.dumps({"os": "linux", "config": {"WorkingDir": sys.argv[2]}, "rootfs": {"diff_ids": ids}}).encode())
@@ -501,18 +508,32 @@ PY
     done
     LAYER=gzip image gz /app app/.env; ci --image gz
     check "compressed layer is read" has '/app/.env'
+    for how in members xz noend; do
+        LAYER=$how image "$how" /app app/server.js app/.env; ci --image "$how"
+        check "layer $how: read to the end" has '/app/.env'
+        check "layer $how: counts as read" lacks 'could not be read'
+    done
+    for how in header after; do
+        LAYER=$how image "$how" /app app/server.js app/.env; ci --image "$how"
+        check "layer $how: fails" has 'could not be read'
+    done
+    if python3 -c 'import compression.zstd' 2> /dev/null; then
+        LAYER=zstd image zstd /app app/server.js app/.env; ci --image zstd
+        check "layer zstd: read to the end" has '/app/.env'
+    fi
     LAYER=empty image empty /app app/server.js; ci --image empty
     check "empty, repeated and attestation layers are fine" code 0
 
     image spread /app srv/other/appsettings.json root/.ssh/id_rsa root/.env etc/nginx/certs/site.key usr/share/nginx/html/.env \
-        '{odd}/x' "etc/ssl/private/site.pem=-----BEGIN PRIVATE KEY-----"
+        '{odd}/x' "etc/ssl/private/site.pem=-----BEGIN PRIVATE KEY-----" \
+        "usr/local/lib/app/tls.pem=-----BEGIN RSA PRIVATE KEY-----" usr/share/app/site.key usr/lib/app/site.pfx
     ci --image spread
     for p in srv/other/appsettings.json root/.ssh/id_rsa root/.env etc/nginx/certs/site.key usr/share/nginx/html/.env \
-        etc/ssl/private/site.pem; do
+        etc/ssl/private/site.pem usr/local/lib/app/tls.pem usr/share/app/site.key usr/lib/app/site.pfx; do
         check "outside WORKDIR: /$p" has "/$p "
     done
     image system /app etc/ssl/certs/ca.pem etc/ssl1.1/cert.pem etc/pki/tls/cert.pem usr/share/ca-certificates/m/a.crt \
-        usr/local/share/ca-certificates/own.crt usr/local/lib/python3.13/test/k.pem usr/lib/python3/dist-packages/certifi/cacert.pem
+        usr/local/share/ca-certificates/own.crt "usr/local/lib/python3.13/test/k.pem=-----BEGIN PRIVATE KEY-----" usr/lib/python3/dist-packages/certifi/cacert.pem
     ci --image system
     check "the system's own certificates are fine" code 0
 

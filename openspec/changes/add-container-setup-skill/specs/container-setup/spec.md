@@ -182,6 +182,11 @@ and server config such as `nginx.conf` are allowed. A file MAY be allowed by nam
 - **WHEN** a layer of the image is damaged, missing or in a format the check cannot read
 - **THEN** the check fails and says the image was not fully checked
 
+#### Scenario: Private key in a library folder
+
+- **WHEN** a layer contains a private key under `/usr/local/lib` or `/usr/share`
+- **THEN** the check fails, while public certificates in the same folders pass
+
 #### Scenario: Exception for one file
 
 - **WHEN** `/app/certs/ca.crt` is allowed and the image also contains `/app/private/ca.crt`

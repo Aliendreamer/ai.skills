@@ -19,7 +19,7 @@ case "${1:-}" in -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;
 command -v python3 >/dev/null 2>&1 || { echo "python3 is required." >&2; exit 2; }
 
 exec python3 -I /dev/fd/3 "$@" 3<<'PY'
-import fnmatch, io, json, lzma, os, re, shlex, shutil, subprocess, sys, tarfile, zlib
+import bz2, fnmatch, gzip, io, json, lzma, os, re, shlex, shutil, subprocess, sys, tarfile, zlib
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", ".nx", ".next", "bin", "obj", "dist", "vendor"}
 FIX_ENV = "**/.env*  (then !**/.env.example)"
@@ -522,9 +522,12 @@ def find_engine():
 
 # Packages of a language or the system: their own sample config and test keys are not the app's.
 PACKAGE_DIRS = {"node_modules", "site-packages", "dist-packages", "gems"}
-# Where base images keep certificates and libraries. Only certificates are excused here, never .env, appsettings or SSH keys.
-CERT_DIRS = ("etc/ssl/", "etc/ssl1.1/", "etc/pki/", "etc/ca-certificates/", "usr/local/share/ca-certificates/")
-LIB_DIRS = ("lib/", "lib64/", "usr/lib/", "usr/lib64/", "usr/local/lib/", "usr/share/")
+# Where base images keep certificates and libraries. Only public certificates are excused here, never a private key.
+CERT_DIRS = ("etc/ssl/", "etc/ssl1.1/", "etc/pki/", "etc/ca-certificates/", "usr/local/share/ca-certificates/",
+             "lib/", "lib64/", "usr/lib/", "usr/lib64/", "usr/local/lib/", "usr/share/")
+CERT_FILES = (".pem", ".crt", ".cer")
+# Python's own test suite ships test keys.
+TEST_KEYS = re.compile(r"usr/(local/)?lib(64)?/python[\d.]+/test/")
 MAX_READ = 1_000_000
 
 
@@ -539,27 +542,71 @@ def layer_problem(path, text, workdirs):
     if not kind:
         return None
     if kind[0] == "key or certificate" and not any(w and path.startswith(w + "/") for w in workdirs):
-        if path.startswith(LIB_DIRS) and not path.startswith("usr/share/nginx/"):
-            return None
-        if path.startswith(CERT_DIRS) and path.lower().endswith((".pem", ".crt", ".cer")) and "PRIVATE KEY" not in (text or ""):
+        public = path.lower().endswith(CERT_FILES) and "PRIVATE KEY" not in (text or "")
+        if TEST_KEYS.match(path) or (public and path.startswith(CERT_DIRS)):
             return None
     return kind[0], f"Exclude it with {kind[1]} and {MOUNT}"
+
+
+class BadLayer(Exception):
+    pass
+
+
+class StrictHeader(tarfile.TarInfo):
+    """tarfile ends quietly at a damaged header, as if the archive were over. This makes it an error."""
+    @classmethod
+    def fromtarfile(cls, tar):
+        try:
+            return super().fromtarfile(tar)
+        except (tarfile.EOFHeaderError, tarfile.EmptyHeaderError):
+            raise   # the end marker, or the end of the data: Docker accepts both
+        except tarfile.HeaderError as e:
+            raise BadLayer(str(e))
+
+
+def unpacked(blob):
+    """The layer without its compression. tarfile would stop after the first part of a gzip file made of several."""
+    head = blob.read(6)
+    blob = Rejoin(head, blob)
+    if head.startswith(b"\x1f\x8b"):
+        return gzip.GzipFile(fileobj=blob)
+    if head.startswith(b"BZh"):
+        return bz2.BZ2File(blob)
+    if head.startswith(b"\xfd7zXZ"):
+        return lzma.LZMAFile(blob)
+    if head.startswith(b"\x28\xb5\x2f\xfd"):
+        try:
+            from compression import zstd   # Python 3.14
+        except ImportError:
+            raise BadLayer("zstd needs Python 3.14")
+        UNPACK_ERRORS.add(zstd.ZstdError)
+        return zstd.ZstdFile(blob)
+    return blob
+
+
+UNPACK_ERRORS = {BadLayer, tarfile.TarError, EOFError, OSError, zlib.error, lzma.LZMAError}
 
 
 def read_layer(blob, files):
     """Add the layer's files to files (path -> text, for the few that are read). False when it cannot be read to the end."""
     try:
-        with tarfile.open(fileobj=blob, mode="r|*") as layer:
+        with tarfile.open(fileobj=unpacked(blob), mode="r|", tarinfo=StrictHeader) as layer:
             for x in layer:
                 if not (x.isfile() or x.issym() or x.islnk()):
                     continue
                 path, text = os.path.normpath(x.name).lstrip("/"), None
-                if x.isfile() and (os.path.basename(path).lower() in CREDENTIAL_FILES or path.startswith(CERT_DIRS)):
+                if x.isfile() and (os.path.basename(path).lower() in CREDENTIAL_FILES or path.lower().endswith(CERT_FILES)):
                     text = layer.extractfile(x).read(MAX_READ).decode(errors="replace")
                 files.setdefault(path, set()).add(text)
+            # Only padding may follow. Reading it also makes gzip verify its checksum.
+            while rest := layer.fileobj.read(1 << 20):
+                if rest.count(0) != len(rest):
+                    return False
         return True
-    except (tarfile.TarError, EOFError, OSError, zlib.error, lzma.LZMAError):
-        return False
+    except Exception as e:
+        if isinstance(e, tuple(UNPACK_ERRORS)):
+            return False
+        raise
 
 
 def check_image(r, engine, name, allow):
@@ -614,15 +661,16 @@ def check_image(r, engine, name, allow):
 
 
 class Rejoin(io.RawIOBase):
-    """A stream with its first byte put back."""
+    """A stream with its first bytes put back."""
     def __init__(self, head, rest):
         self.head, self.rest = head, rest
 
     def read(self, n=-1):
-        if self.head:
+        if n is None or n < 0:
             head, self.head = self.head, b""
-            return head + self.rest.read(n - 1 if n > 0 else n)
-        return self.rest.read(n)
+            return head + self.rest.read()
+        head, self.head = self.head[:n], self.head[n:]
+        return head + self.rest.read(n - len(head)) if n > len(head) else head
 
 
 # --- Main -------------------------------------------------------------------------------------------------------------
