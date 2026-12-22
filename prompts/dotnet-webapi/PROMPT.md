@@ -192,7 +192,10 @@ globals.cs
   - `AddAuthentication(JwtBearer).AddJwtBearer(...)` — `Authority`/`Audience` from `Keycloak` config,
     `RequireHttpsMetadata = !Development`, `NameClaimType=sub`, `RoleClaimType=ClaimTypes.Role`, **`ValidateAudience`
     only when an audience is set**.
-  - **`options.Events = new JwtBearerEvents { OnMessageReceived = CookieBearerTokenResolver.OnMessageReceivedAsync }`**.
+  - **`options.Events = new JwtBearerEvents { OnMessageReceived = CookieBearerTokenResolver.OnMessageReceivedAsync,
+    OnTokenValidated = … }`**, where `OnTokenValidated` calls `context.Fail(...)` unless the `typ` claim is `Bearer`.
+    **An ID token passes every other check**, the audience included, and logout puts one in a URL (`id_token_hint`):
+    without this, whoever reads the proxy's log can call the API with it.
   - `IClaimsTransformation` = `UserClaimsTransformation` (scoped). `AddHttpContextAccessor()`.
   - `AddFusionCache()` (sub→User.Id, L1; Redis L2 later).
   - CORS policy: `WithOrigins(<exact FE origin>).AllowAnyHeader().AllowAnyMethod().AllowCredentials()` (NEVER `*` with
@@ -220,12 +223,13 @@ All `AllowAnonymous()` except `/me`. Endpoints are thin (`[ExcludeFromCodeCovera
   (verifier+challenge S256 + nonce) → set short-lived HttpOnly **PKCE cookie** `"<nonce>.<verifier>"` →
   `OidcStateCodec.Encode({nonce, returnTo})` → `IKeycloakOidcClient.BuildAuthorizeUrlAsync` → 302.
 - **CallbackEndpoint** `GET api/auth/callback?code&state` (rate-limited): read+clear PKCE cookie;
-  `OidcStateCodec.TryDecode`; verify `state.Nonce == cookieNonce`; `ExchangeCodeAsync(code, verifier)` (a 400/401
-  from Keycloak — an expired or replayed code — redirects to the app root instead of a 500); extract `sub` via
-  `JwtSubjectReader`; compute expiries; revoke any session this browser already held;
-  **`ISessionService.CreateAsync` (stores access, refresh and id token) → rawToken**; `SetSession`; **302 to the
-  ABSOLUTE `{KeycloakOptions.AppBaseUrl}{returnTo}`** (re-sanitized: the state is unsigned). Any failed check
-  redirects to the app root with no session.
+  `OidcStateCodec.TryDecode`; verify `state.Nonce == cookieNonce`; `ExchangeCodeAsync(code, verifier)` (a 400/401 from
+  Keycloak — an expired or replayed code — redirects to the app root instead of a 500); extract `sub` via
+  `JwtSubjectReader`; compute expiries; revoke any session this browser already held; **`ISessionService.CreateAsync`
+  (stores access, refresh and id token) → rawToken**; `SetSession`; **302 to the ABSOLUTE `new Uri(new
+  Uri(KeycloakOptions.AppBaseUrl), returnTo).AbsoluteUri`** (`returnTo` re-sanitized: the state is unsigned). Never
+  join the two as strings: a non-ASCII character in the path, such as Cyrillic in a search, makes the redirect a 500.
+  Any failed check redirects to the app root with no session.
 - **LogoutEndpoint** **`POST api/auth/logout`**: read the session cookie → **`ISessionService.RevokeAsync` returns the
   session's id token** → `ClearSession` → 302 `BuildEndSessionUrlAsync(idTokenHint)` → app post-logout URL. **POST,
   not GET**: `SameSite=Lax` withholds the cookie from a cross-site POST, so another site cannot sign the user out.
@@ -241,7 +245,11 @@ All `AllowAnonymous()` except `/me`. Endpoints are thin (`[ExcludeFromCodeCovera
 1. `Authorization` header present → return null (header bearer path preserved).
 2. read the session cookie → `sessions.GetValidAsync` → none → null.
 3. access token unexpired (small leeway) → return it.
-4. expired + refresh usable → `oidc.RefreshAsync` → `sessions.UpdateTokensAsync` → return new token.
+4. expired + refresh usable → `oidc.RefreshAsync` → `sessions.UpdateTokensAsync` → return new token. Run it **once per
+   session at a time** (FusionCache, `KeycloakTokenRefresh(session.Id)`, a few seconds, memory only): with refresh token
+   rotation, parallel requests would use up each other's token. If Keycloak answers 400 or 401, re-read the session
+   once, because another replica may have refreshed first. If Keycloak cannot be reached, let the error through: that is
+   not a logout.
 5. else → null (→ 401).
 
 ### Session rules — `Auth/SessionRules.cs`
@@ -341,9 +349,10 @@ hand-rolling compose.
 ## Verify before claiming done
 
 - All three gate commands pass (see "Quality gate").
-- `dotnet build <BeName>.csproj` warning-clean; `./build_test.sh` green — cover the **session service, session
-  rules (usable ⇔ not purgeable), token hashing, returnTo sanitizer, PKCE/state codec, cookie resolver, claims
-  transformation (roles flattened, user provisioned once, idempotent), `ClaimsPrincipal` extensions, `/me`**.
+- `dotnet build <BeName>.csproj` warning-clean; `./build_test.sh` green — cover the **session service, session rules
+  (usable ⇔ not purgeable), token hashing, returnTo sanitizer, a Cyrillic `returnTo`, PKCE/state codec, cookie
+  resolver (parallel refresh → one call), an ID token as bearer → `401`, claims transformation (roles flattened, user
+  provisioned once, idempotent), `ClaimsPrincipal` extensions, `/me`**.
 - `docker compose up --build` → Postgres + Keycloak healthy, realm imports, `GET /api/health` → 200.
 - End-to-end: log in (`testuser`/`Test123!`) → `GET /api/me` with cookie → `200`; without → `401`; **revocation**:
   capture `<slug>_sid`, `POST /api/auth/logout`, reuse old `<slug>_sid` → `GET /api/me` → **401**.
