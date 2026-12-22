@@ -1,5 +1,8 @@
 # Proposal
 
+> **Changed later:** the Docker part (`daemon.json`, its options and its checks) moved to the `container-setup` skill in
+> the change `add-container-setup-skill`. Docker is described below as it was first built.
+
 ## Why
 
 `cleanup-local-wsl` frees space once, but nothing keeps it free. Without systemd the weekly `fstrim.timer` never

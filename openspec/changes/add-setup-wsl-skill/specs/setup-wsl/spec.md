@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the WSL machine setup skill configures a WSL2 dev machine so its disk, RAM and Docker usage stay
+Defines how the WSL machine setup skill configures a WSL2 dev machine so its disk and RAM usage stay
 bounded: what it checks, which settings it manages, how it merges them into existing config, what it must hand to
 the user, and when `setup-flow` points to it.
 
@@ -15,13 +15,12 @@ is written. Nothing SHALL be written until the user has seen that preview and co
 
 #### Scenario: First run on an unconfigured machine
 
-- **WHEN** the user asks to set up WSL on a machine with no `.wslconfig`, no `/etc/wsl.conf` and a `daemon.json`
-  without log or build-cache limits
-- **THEN** the skill shows the proposed contents for all three, writes nothing, and asks for confirmation
+- **WHEN** the user asks to set up WSL on a machine with no `.wslconfig` and no `/etc/wsl.conf`
+- **THEN** the skill shows the proposed contents for both, writes nothing, and asks for confirmation
 
 #### Scenario: User changes a default
 
-- **WHEN** the user asks for a different value (for example a 12GB memory cap or a 10GB build cache)
+- **WHEN** the user asks for a different value (for example a 12GB memory cap)
 - **THEN** the skill previews again with that value before asking again
 
 ### Requirement: Merge into existing config
@@ -30,12 +29,6 @@ The scripts SHALL merge managed keys into existing files and SHALL keep every ke
 A managed key that already has a value SHALL keep it unless the user passes that key's option. Before writing a
 file that exists, they SHALL save a timestamped backup next to it.
 
-#### Scenario: Existing daemon.json has other settings
-
-- **WHEN** `/etc/docker/daemon.json` contains `insecure-registries` and the user applies the setup
-- **THEN** the written file still contains the same `insecure-registries` entry, plus the log and build-cache
-  settings, and a backup of the original exists beside it
-
 #### Scenario: Existing .wslconfig has unmanaged keys
 
 - **WHEN** `.wslconfig` contains keys the skill does not manage (for example `networkingMode`)
@@ -43,9 +36,8 @@ file that exists, they SHALL save a timestamped backup next to it.
 
 #### Scenario: A managed value was set by hand
 
-- **WHEN** `daemon.json` already sets `log-opts.max-size` to `50m` and the user runs the setup without a log-size
-  option
-- **THEN** `50m` is kept, only unset managed keys are filled, and `--check` counts the key as configured
+- **WHEN** `.wslconfig` already sets `memory` to `20GB` and the user runs the setup without a memory option
+- **THEN** `20GB` is kept, only unset managed keys are filled, and the check counts the key as configured
 
 ### Requirement: Idempotent re-run
 
@@ -60,7 +52,7 @@ otherwise, naming what is missing.
 
 ### Requirement: No sudo from the agent
 
-The skill SHALL NOT invoke `sudo` and SHALL NOT shut down WSL. Writing under `/etc`, restarting Docker,
+The skill SHALL NOT invoke `sudo` and SHALL NOT shut down WSL. Writing under `/etc`,
 `wsl --manage <distro> --set-sparse true` and `wsl --shutdown` SHALL be handed to the user as exact commands, in
 the order they must run.
 
@@ -73,22 +65,6 @@ the order they must run.
 
 - **WHEN** the user confirms the `.wslconfig` changes and WSL interop works
 - **THEN** the agent may run `Set-WslConfig.ps1 -Apply` itself, and then hands `wsl --shutdown` to the user
-
-### Requirement: Docker config is validated before it is written
-
-The WSL-side script SHALL validate the merged `daemon.json` with the installed Docker daemon when it is available.
-On a validation failure it SHALL write nothing and report the error. When Docker is not installed it SHALL skip
-the Docker part and say so, without failing the rest.
-
-#### Scenario: Invalid merged config
-
-- **WHEN** the merged `daemon.json` fails `dockerd --validate`
-- **THEN** the original file is left unchanged and the error is shown
-
-#### Scenario: No Docker on the machine
-
-- **WHEN** `docker` is not installed
-- **THEN** the WSL config and fstrim parts still run and the report says Docker was skipped
 
 ### Requirement: setup-flow points to it once per machine
 

@@ -1,5 +1,8 @@
 # Design
 
+> **Changed later:** the Docker part (`daemon.json`, its options and its checks) moved to the `container-setup` skill in
+> the change `add-container-setup-skill`. Docker is described below as it was first built.
+
 ## Context
 
 See proposal.md for the motivation and specs/setup-wsl/spec.md for the required behavior.

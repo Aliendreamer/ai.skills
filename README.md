@@ -156,8 +156,10 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 - `clear-git` — prune local and remote branches, keeping protected patterns and open-PR branches.
 - `cleanup-local-wsl` — free disk on a WSL dev machine; deletes user-space build/tool leftovers, hands off sudo steps.
 - `cleanup-local-windows` — free disk on the Windows host; deletes user caches/build output, hands off admin steps.
-- `setup-wsl` — one-time WSL machine setup: `.wslconfig` RAM/disk limits, systemd + fstrim, Docker log and
-  build-cache caps; merges into existing config, hands off sudo steps.
+- `setup-wsl` — one-time WSL machine setup: `.wslconfig` RAM/disk limits, systemd + fstrim; merges into existing
+  config, hands off sudo steps.
+- `container-setup` — keep Docker, Podman and Buildah from filling the disk; build with whichever is installed; check
+  that images are multi-stage, small and carry no `.env`, appsettings or other config.
 - `upgrade-linux` — upgrade Ubuntu/Debian (WSL or not) to the latest LTS in order, with a read-only pre-flight check
   and fixes for `Prompt=never`, hijacking sources and pins, and old-package file conflicts; hands off sudo steps.
 

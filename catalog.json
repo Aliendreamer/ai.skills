@@ -260,6 +260,34 @@
       "path": "skills/workflow/complexity-sizing"
     },
     {
+      "id": "container-setup",
+      "type": "skill",
+      "description": "Use when Docker, Podman or Buildah fill the disk, or when a repo's Dockerfiles, .dockerignore or image size need setting up or checking. Limits logs, build cache and old images on the machine; builds with whichever engine works; checks that images are multi-stage, small and carry no .env, appsettings or other config, and shows how to mount that config at runtime. Bundles container-limits.sh, build-image.sh and check-images.sh: limits preview by default, merge and back up. Every sudo step and Docker restart is handed to the user. Trigger terms - docker disk full, docker build cache, daemon.json, docker logs too big, podman prune, buildah, image too big, multi-stage, dockerignore, .env in image, appsettings in image, mount config file.",
+      "tags": [
+        "docker",
+        "podman",
+        "buildah",
+        "dockerfile",
+        "dockerignore",
+        "daemon-json",
+        "build-cache",
+        "multi-stage",
+        "image-size",
+        "disk",
+        "setup"
+      ],
+      "agents": [
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot"
+      ],
+      "version": "0.1.0",
+      "category": "workflow",
+      "path": "skills/workflow/container-setup"
+    },
+    {
       "id": "context-hooks",
       "type": "skill",
       "description": "Install Claude Code context-injection hooks that speak once per session instead of once per fire, so standing guidance stops accumulating in the conversation, plus an opt-in Stop hook that runs the repo's quality gates and sends the agent back while one fails. Use when hooks are re-injecting the same text every turn, when token usage grows with session length, when an agent finishes on failing checks, or when setting up a repo's hooks for the first time. Requires jq at runtime. Ships shell scripts, so it reaches folder-based agents only — cursor gets this guidance without the kit.",
@@ -703,16 +731,13 @@
     {
       "id": "setup-wsl",
       "type": "skill",
-      "description": "Use when setting up a WSL2 dev machine so its disk, RAM and Docker usage stay bounded: merges memory/swap caps, autoMemoryReclaim and sparseVhd into the Windows %UserProfile%\\.wslconfig, turns on systemd in /etc/wsl.conf so the weekly fstrim.timer runs, and merges container log rotation and a build-cache GC limit into Docker Engine's /etc/docker/daemon.json. Bundles setup-wsl.sh and Set-WslConfig.ps1: both preview by default, merge into existing config and back it up. Every sudo step and wsl --shutdown is handed to the user. Trigger terms - setup wsl, wslconfig, .wslconfig, wsl.conf, systemd in wsl, fstrim, sparse vhd, vhdx keeps growing, wsl memory, wsl ram, autoMemoryReclaim, docker logs too big, docker build cache, daemon.json limits.",
+      "description": "Use when setting up a WSL2 dev machine so its disk and RAM usage stay bounded: merges memory/swap caps, autoMemoryReclaim and sparseVhd into the Windows %UserProfile%\\.wslconfig, and turns on systemd in /etc/wsl.conf so the weekly fstrim.timer runs. Docker, Podman and Buildah limits are in container-setup. Bundles setup-wsl.sh and Set-WslConfig.ps1: both preview by default, merge into existing config and back it up. Every sudo step and wsl --shutdown is handed to the user. Trigger terms - setup wsl, wslconfig, .wslconfig, wsl.conf, systemd in wsl, fstrim, sparse vhd, vhdx keeps growing, wsl memory, wsl ram, autoMemoryReclaim.",
       "tags": [
         "wsl",
         "wslconfig",
         "systemd",
         "fstrim",
         "sparse-vhd",
-        "docker",
-        "daemon-json",
-        "build-cache",
         "disk",
         "memory",
         "setup"
@@ -724,7 +749,7 @@
         "gemini",
         "copilot"
       ],
-      "version": "0.1.0",
+      "version": "0.2.0",
       "category": "workflow",
       "path": "skills/workflow/setup-wsl"
     },

@@ -1,29 +1,24 @@
 #!/usr/bin/env bash
-# WSL machine setup, WSL side: keeps disk and Docker growth bounded.
+# WSL machine setup, WSL side: keeps disk growth bounded.
 #   /etc/wsl.conf            [boot] systemd=true   (needed for fstrim.timer and Docker as a service)
 #   fstrim.timer             enabled               (weekly trim; with a sparse VHD space returns to Windows)
-#   /etc/docker/daemon.json  log rotation + build-cache GC limit, merged into what is there
+# Docker, Podman and Buildah limits are set by the container-setup skill.
 #
 # Preview by default: shows current -> proposed per key and a diff per file, writes nothing.
-# Merges: keys it does not manage are kept, and so is any managed value already set unless its flag is passed.
+# Merges: keys it does not manage are kept.
 # A file is backed up (<file>.bak-YYYYMMDD-HHMMSS) before it changes.
-# --apply needs sudo for /etc and the Docker restart: the user runs it, not an agent.
+# --apply needs sudo for /etc and systemctl: the user runs it, not an agent.
 # Usage:
 #   setup-wsl.sh                        # preview
 #   setup-wsl.sh --apply                # write the changes (sudo)
 #   setup-wsl.sh --check                # exit 0 if configured, 1 otherwise (also checks .wslconfig via PowerShell)
-#   options: --no-docker  --no-windows  --log-max-size 10m  --log-max-file 3  --build-cache 20GB
+#   options: --no-windows
 #            --root DIR   (test mode: use DIR/etc/..., no sudo, no service calls, no Windows check)
 set -uo pipefail
 
 MODE=preview
-DOCKER=true
 WINDOWS=true
-LOG_MAX_SIZE=10m
-LOG_MAX_FILE=3
-BUILD_CACHE=20GB
 ROOT=/
-EXPLICIT=   # managed daemon.json keys whose flag was passed: only these override a value already set
 
 usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
 need_val() { [[ $# -ge 2 && -n "$2" ]] || { echo "Option $1 needs a value" >&2; exit 1; }; }
@@ -31,21 +26,15 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --apply)        MODE=apply ;;
     --check)        MODE=check ;;
-    --no-docker)    DOCKER=false ;;
+    --no-docker|--log-max-size|--log-max-file|--build-cache)
+      echo "$1 was removed: Docker limits are now set by the container-setup skill (container-limits.sh)." >&2; exit 1 ;;
     --no-windows)   WINDOWS=false ;;
-    --log-max-size) need_val "$@"; LOG_MAX_SIZE=$2; EXPLICIT+=max-size,; shift ;;
-    --log-max-file) need_val "$@"; LOG_MAX_FILE=$2; EXPLICIT+=max-file,; shift ;;
-    --build-cache)  need_val "$@"; BUILD_CACHE=$2; EXPLICIT+=defaultKeepStorage,; shift ;;
     --root)         need_val "$@"; ROOT=$2; shift ;;
     -h|--help)      usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
   shift
 done
-
-[[ "$LOG_MAX_SIZE" =~ ^[0-9]+[kmg]$ ]] || { echo "--log-max-size must look like 10m" >&2; exit 1; }
-[[ "$LOG_MAX_FILE" =~ ^[1-9][0-9]*$ ]] || { echo "--log-max-file must be a positive integer" >&2; exit 1; }
-[[ "$BUILD_CACHE" =~ ^[0-9]+(MB|GB)$ ]] || { echo "--build-cache must look like 20GB" >&2; exit 1; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
 have python3 || { echo "python3 is required (config merging)." >&2; exit 1; }
@@ -56,21 +45,15 @@ TEST_MODE=false
 SUDO=sudo
 if [[ -n "$ROOT" ]]; then TEST_MODE=true; SUDO=; fi
 WSL_CONF="$ROOT/etc/wsl.conf"
-DAEMON_JSON="$ROOT/etc/docker/daemon.json"
 STAMP=$(date +%Y%m%d-%H%M%S)
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/setup-wsl.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 
-$DOCKER && ! have docker && ! have dockerd && ! $TEST_MODE && {
-  echo "Docker not found: skipping daemon.json. Install Docker Engine first if you want it (https://docs.docker.com/engine/install/ubuntu/)."
-  DOCKER=false
-}
-
-# merge.py ini|json SRC OUT [args] : prints "key: current -> proposed" lines, writes OUT only when something changes.
+# merge ini SRC OUT section key value... : prints "key: current -> proposed" lines, writes OUT only when something changes.
 # Exit 10 = changes, 0 = nothing to change, anything else = error.
 merge() {
   python3 -I - "$@" <<'PY'
-import json, os, re, sys
+import os, re, sys
 
 kind, src, out = sys.argv[1], sys.argv[2], sys.argv[3]
 text = open(src, encoding="utf-8").read() if os.path.exists(src) else ""
@@ -127,38 +110,6 @@ if kind == "ini":
             lines.insert(ins, f"{key}={value}")
     result = "\n".join(lines) + "\n"
 
-elif kind == "json":
-    max_size, max_file, keep = sys.argv[4:7]
-    explicit = set(filter(None, os.environ.get("SETUP_WSL_EXPLICIT", "").split(",")))
-    try:
-        data = json.loads(text) if text.strip() else {}
-    except json.JSONDecodeError as e:
-        print(f"{src} is not valid JSON: {e}", file=sys.stderr)
-        sys.exit(2)
-    if not isinstance(data, dict):
-        print(f"{src} is not a JSON object", file=sys.stderr)
-        sys.exit(2)
-    managed = [
-        (("log-driver",), "json-file"),
-        (("log-opts", "max-size"), max_size),
-        (("log-opts", "max-file"), max_file),
-        (("builder", "gc", "enabled"), True),
-        (("builder", "gc", "defaultKeepStorage"), keep),
-    ]
-    for path, value in managed:
-        node = data
-        for p in path[:-1]:
-            if not isinstance(node.get(p), dict):
-                node[p] = {}
-            node = node[p]
-        cur = node.get(path[-1])
-        if cur is not None and path[-1] not in explicit:
-            # A value already there (e.g. 20m set by hand) is kept unless its flag was passed.
-            print(f"  {'.'.join(path)}: {json.dumps(cur)} (set, kept)")
-            continue
-        report(".".join(path), json.dumps(cur) if cur is not None else None, json.dumps(value))
-        node[path[-1]] = value
-    result = json.dumps(data, indent=2) + "\n"
 else:
     sys.exit(2)
 
@@ -232,52 +183,6 @@ else
   fi
 fi
 
-# --- /etc/docker/daemon.json -----------------------------------------------
-echo
-echo "==> $DAEMON_JSON"
-if ! $DOCKER; then
-  echo "  skipped (--no-docker or Docker not installed)"
-else
-  SETUP_WSL_EXPLICIT=$EXPLICIT merge json "$DAEMON_JSON" "$WORK/daemon.json" "$LOG_MAX_SIZE" "$LOG_MAX_FILE" "$BUILD_CACHE"
-  rc=$?
-  case $rc in
-    0) ;;
-    10)
-      missing+=("daemon.json log + build-cache limits")
-      valid=true
-      if have dockerd; then
-        if ! out=$(dockerd --validate --config-file "$WORK/daemon.json" 2>&1); then
-          valid=false
-          echo "  merged config failed validation, nothing written:" >&2
-          echo "$out" | sed 's/^/    /' >&2
-          fail=true
-        fi
-      else
-        echo "  dockerd not found: could not validate the merged config"
-      fi
-      if [[ $MODE == preview ]]; then show_diff "$DAEMON_JSON" "$WORK/daemon.json"; fi
-      if [[ $MODE == apply ]] && $valid; then
-        if install_file "$WORK/daemon.json" "$DAEMON_JSON"; then
-          if $TEST_MODE; then
-            :
-          elif pid1_is_systemd; then
-            $SUDO systemctl restart docker && echo "  restarted docker"
-          elif have service; then
-            $SUDO service docker restart && echo "  restarted docker"
-          else
-            echo "  restart Docker yourself to load the new config"
-          fi
-          echo "  note: log limits apply to containers created from now on; recreate existing ones to pick them up."
-        else
-          fail=true
-        fi
-      fi
-      [[ $MODE == preview ]] && $valid && echo "  merged config passes dockerd --validate"
-      ;;
-    *) fail=true ;;
-  esac
-fi
-
 # --- Windows side (.wslconfig) ---------------------------------------------
 win_ok=skip
 if [[ $MODE == check ]] && $WINDOWS && ! $TEST_MODE; then
@@ -299,6 +204,9 @@ fi
 
 # --- Summary ---------------------------------------------------------------
 echo
+for engine in docker podman buildah; do
+  have "$engine" && ! $TEST_MODE && { echo "Container engine found: the container-setup skill limits its logs, cache and images."; echo; break; }
+done
 case $MODE in
   check)
     if [[ ${#missing[@]} -eq 0 ]] && ! $fail; then
@@ -314,10 +222,7 @@ case $MODE in
       echo "Nothing to change on the WSL side."
     else
       echo "Preview only, nothing written. To apply (needs sudo), run:"
-      echo "  $SCRIPT_DIR/setup-wsl.sh --apply$( $DOCKER || echo ' --no-docker')$(
-        [[ $LOG_MAX_SIZE != 10m ]] && echo " --log-max-size $LOG_MAX_SIZE")$(
-        [[ $LOG_MAX_FILE != 3 ]] && echo " --log-max-file $LOG_MAX_FILE")$(
-        [[ $BUILD_CACHE != 20GB ]] && echo " --build-cache $BUILD_CACHE")"
+      echo "  $SCRIPT_DIR/setup-wsl.sh --apply"
     fi
     $fail && exit 1
     exit 0

@@ -1,0 +1,45 @@
+# Starting point for a repo with no .dockerignore. Copy it to the build context root as .dockerignore and keep the
+# parts that apply. "**/" matters: a plain ".env" only matches the context root. The last matching line wins.
+
+# Config and secrets: supplied when the container starts, never in the image
+**/.env*
+!**/.env.example
+**/appsettings*.json
+**/local.settings.json
+**/secrets.json
+**/application*.yml
+**/application*.yaml
+**/application*.properties
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.p12
+**/*.crt
+**/*.cer
+**/id_rsa
+**/id_ed25519
+
+# Version control, editors, CI
+.git
+.github
+.vscode
+.idea
+
+# Dependencies and build output: the image makes its own
+**/node_modules
+**/bin
+**/obj
+**/dist
+**/.next
+**/.nx
+**/__pycache__
+**/.venv
+**/coverage
+**/*.log
+
+# Not needed to build
+**/Dockerfile*
+**/*.Dockerfile
+**/compose*.yml
+**/docker-compose*.yml
+**/*.md
