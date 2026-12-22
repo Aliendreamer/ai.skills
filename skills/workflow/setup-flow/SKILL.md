@@ -8,8 +8,9 @@ description:
   plugins on a .NET repo. Offers a Stop hook that runs the repo's quality gates. Hooks are wired to the
   context-hooks kit, which speaks once per session instead of injecting text on every turn; re-running
   replaces earlier inline hooks rather than adding to them. Also writes .vscode/settings.json to hide the
-  empty shell dotfiles an agent sandbox leaves in the repo root. On WSL, points the user to the
-  setup-wsl skill when the machine is not configured yet; it never changes the machine itself. Use
+  empty shell dotfiles an agent sandbox leaves in the repo root. Points the user to the setup-wsl skill (on
+  WSL) and the container-setup skill (Docker, Podman or Buildah) when the machine has no limits yet; it never
+  changes the machine itself. Use
   when setting up a new repo, switching agents, or refreshing the workflow rules."
 disable-model-invocation: false
 user-invocable: true
@@ -17,7 +18,7 @@ metadata:
   type: skill
   tags: [setup, onboarding, workflow, agent-config, developer-flow, serena, settings]
   agents: [claude, codex, cursor, gemini, copilot]
-  version: 0.9.0
+  version: 0.10.0
   author: Aliendreamer
 ---
 
@@ -30,8 +31,9 @@ Onboards a repository in three parts: **Phase 0** installs the required skills f
 instruction file** with a neutral, reusable **`## MANDATORY workflow`** block so every agent in that
 repo follows the same loop (`developer-flow` for all changes, semantic code tools over raw text
 search, post-task skill optimization when there's concrete feedback); **Phase 2** configures
-`.claude/settings.json`; **Phase 3** (WSL only) points the user to the `setup-wsl` skill when the
-machine isn't configured yet. It never installs or runs it.
+`.claude/settings.json`; **Phase 3** points the user to the `setup-wsl` skill (on WSL) and the
+`container-setup` skill (when a container engine is installed) if the machine isn't configured yet. It
+never installs or runs them.
 
 **Core principle: idempotent.** The block is wrapped in markers and inserted-or-replaced — running this
 skill again updates the block in place, never duplicates it, and never disturbs the rest of the file.
@@ -86,8 +88,8 @@ Optional (opt-in — install when detected, or when the user asks):
 
 - `azure-devops-workflow` — when the repo uses Azure DevOps: an `azure-pipelines.yml`, a
   `.azuredevops/` directory, or a git remote on `dev.azure.com` / `*.visualstudio.com`.
-- `setup-wsl` — never installed or run by setup-flow. It configures the machine, not the repo, so
-  Phase 3 only tells the user about it.
+- `setup-wsl` and `container-setup` — never installed or run by setup-flow. They configure the machine,
+  so Phase 3 only tells the user about them.
 
 ### 0.2 Resolve the target agent
 
@@ -645,23 +647,29 @@ Report which keys were added and which already existed.
 | Adding `.vscode` to `.gitignore` | Leave the repo's ignore policy alone — sharing or ignoring `.vscode` is a team decision |
 | Hiding `.mcp.json` or the secrets file | Both are real files people need; hiding them conceals working config |
 
-## Phase 3 — WSL machine setup (optional)
+## Phase 3 — Machine setup (optional)
 
 Runs last, and **only informs**. Machine configuration is outside this skill's scope: setup-flow
-changes the repo, never the machine. It does not install `setup-wsl`, run it, or touch system
+changes the repo, never the machine. It does not install these skills, run them, or touch system
 files or services. It only points the user at the skill that does.
 
-1. **Detect WSL:** `WSL_DISTRO_NAME` is set, or `grep -qi microsoft /proc/version`. Not WSL → say
-   nothing.
-2. **Check (read-only):** if `setup-wsl` is already installed (globally or in the repo), run its
-   `setup-wsl.sh --check`, which only reads. Exit 0 → the machine is configured: say nothing.
-3. **Mention** it in one line at the end of the report: "This WSL machine has no disk/RAM/Docker
-   limits set up yet. The `setup-wsl` skill handles that — install it and run it in its own session
-   when convenient:" followed by the command, for the user to run themselves:
+| Skill | Mention it when | Check, if it is already installed | What is missing |
+| ----- | --------------- | --------------------------------- | --------------- |
+| `setup-wsl` | WSL: `WSL_DISTRO_NAME` is set, or `grep -qi microsoft /proc/version` | `setup-wsl.sh --check` | WSL disk and RAM limits |
+| `container-setup` | `docker`, `podman` or `buildah` is on the PATH | `container-limits.sh --check` | limits on container images, build cache and logs |
+
+1. **Detect** which rows apply. None → say nothing.
+2. **Check (read-only):** if that skill is already installed (globally or in the repo), run its check,
+   which only reads. Exit 0 → that part is configured: leave it out. If the output says something is
+   `not available` or `not reachable`, a sandbox is hiding it: don't count that as configured.
+3. **Mention** what is left in one line at the end of the report, such as: "This machine has no limits on
+   container images, build cache and logs yet. The `container-setup` skill handles that — install it and
+   run it in its own session when convenient:". Follow it with the command, naming only the skills that
+   are left, for the user to run themselves:
 
    ```bash
-   npx -y @aliendreamer/ai-skills@1.0.0 add setup-wsl \
-     --ref b1eff815e3b42e712e67baea7504e33b8744046b --agent <resolved-agent> --global --yes
+   npx -y @aliendreamer/ai-skills@1.0.0 add [setup-wsl] [container-setup] \
+     --ref 36603dda8431934d78aed06cfe09d2bc6a31251f --agent <resolved-agent> --global --yes
    ```
 
-   Do not run it, and do not continue into `setup-wsl` from here.
+   Do not run it, and do not continue into either skill from here.

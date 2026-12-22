@@ -168,10 +168,11 @@ file in the image.
 
 ### setup-wsl hands over Docker
 
-`setup-wsl` loses its `daemon.json` section and Docker options and moves to version 0.2.0. `setup-flow` pins an older
-commit of `setup-wsl`, which still writes the Docker settings. A pin needs a commit to point at, so `setup-flow` is not
-edited here: moving the pin and changing its Phase 3 wording is a release step. Until then `container-setup` adds the
-missing maximum on such a machine.
+`setup-wsl` loses its `daemon.json` section and Docker options and moves to version 0.2.0. `setup-flow` pinned an older
+commit of `setup-wsl`, which still wrote the Docker settings. A pin needs a pushed commit to point at, so its Phase 3
+moved to the new pin, and names `container-setup` too, in a commit of its own after these skills were pushed. Phase 0
+keeps its pin, because the skills it installs did not change. On a machine set up from the old pin, `container-setup`
+adds the missing maximum.
 
 `setup-wsl`'s spec is still in the active change `add-setup-wsl-skill` and not in `openspec/specs/`, so a delta here
 would have nothing to modify. The Docker requirement and its scenarios are removed from that active change instead.

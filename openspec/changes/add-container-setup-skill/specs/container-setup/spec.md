@@ -269,3 +269,18 @@ reads the file itself.
 
 - **WHEN** a user runs `setup-wsl.sh --build-cache 20GB`
 - **THEN** the script exits non-zero, writes nothing and names `container-setup`
+
+### Requirement: setup-flow points to it
+
+`setup-flow` SHALL mention `container-setup`, with the command to install it, only when a container engine is installed
+and the machine is not known to be configured. It SHALL NOT install or run it; the user does.
+
+#### Scenario: Limits already set
+
+- **WHEN** `setup-flow` runs on a machine where `container-setup` is installed and its check exits 0
+- **THEN** `setup-flow` does not mention `container-setup`
+
+#### Scenario: No container engine
+
+- **WHEN** `setup-flow` runs on a machine without Docker, Podman and Buildah
+- **THEN** `setup-flow` does not mention `container-setup`

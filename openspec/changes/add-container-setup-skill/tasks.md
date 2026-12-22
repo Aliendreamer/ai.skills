@@ -53,5 +53,4 @@
 ## Workflow follow-up
 
 - Run the skill's Podman and Buildah parts on a machine that has them.
-- At the next release, move the `setup-wsl` pin in `setup-flow` and point its Phase 3 to `container-setup` too.
-- Archive the change and commit when the user asks.
+- Archive the change when the user asks.
