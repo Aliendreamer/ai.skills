@@ -40,9 +40,9 @@
 
 ## 6. setup-flow
 
-- [ ] 6.1 Add gate discovery, approval, writing `gates.txt`, wiring the Stop hook and the merge rule. Verify: a dry run
+- [x] 6.1 Add gate discovery, approval, writing `gates.txt`, wiring the Stop hook and the merge rule. Verify: a dry run
   against a scratch repo gives one hook entry, and a re-run adds no second one
-- [ ] 6.2 Add the .NET marketplace offer, the Claude Code version check and the teammate command to plugin detection.
+- [x] 6.2 Add the .NET marketplace offer, the Claude Code version check and the teammate command to plugin detection.
   Verify: the resulting `settings.json` matches the shape in the Claude Code docs
 - [ ] 6.3 Move `--ref` to the commit from 5.1, bump the version, regenerate the catalog, and commit. Verify: once 5.1
   is on GitHub, the documented install command delivers `quality-gate.sh`

@@ -4,7 +4,8 @@ description:
   "Use when onboarding a repository or agent to the standard development workflow — installs the required
   skills from the ai.skills store, installs or updates a MANDATORY workflow block in the agent's
   instruction file (CLAUDE.md, AGENTS.md, GEMINI.md, Copilot or Cursor rules), AND configures
-  .claude/settings.json with Serena MCP, sandbox, permissions, hooks, and plugins. Hooks are wired to the
+  .claude/settings.json with Serena MCP, sandbox, permissions, hooks, and plugins, including the official .NET
+  plugins on a .NET repo. Offers a Stop hook that runs the repo's quality gates. Hooks are wired to the
   context-hooks kit, which speaks once per session instead of injecting text on every turn; re-running
   replaces earlier inline hooks rather than adding to them. Also writes .vscode/settings.json to hide the
   empty shell dotfiles an agent sandbox leaves in the repo root. On WSL, points the user to the
@@ -16,7 +17,7 @@ metadata:
   type: skill
   tags: [setup, onboarding, workflow, agent-config, developer-flow, serena, settings]
   agents: [claude, codex, cursor, gemini, copilot]
-  version: 0.8.0
+  version: 0.9.0
   author: Aliendreamer
 ---
 
@@ -71,7 +72,8 @@ Always install:
 
 - `developer-flow` — the canonical workflow skill the block and hook point at.
 - `context-hooks` — supplies the hook kit Phase 2.5 wires up. Required: Phase 2.5 no longer embeds
-  hook text in `settings.json`, so without this skill there are no hook scripts to point at.
+  hook text in `settings.json`, so without this skill there are no hook scripts to point at. It also
+  carries the quality-gate script for Phase 2.5c.
 - `web-security-audit`
 - `llm-setup-audit`
 - `md-files-audit` — also the baseline reference used by Phase 2.7.
@@ -100,13 +102,13 @@ instructions, so it never runs unseen.
 
 Once approved, run the installer — it fetches from the store and drops each skill into the agent's
 skills dir (e.g. `.claude/skills/<id>/`). Both the CLI and the skill content are **pinned**: the
-CLI by `@1.0.0`, the skills by `--ref` set to the commit of store release `v1.0.0`. Never drop
+CLI by `@1.0.0`, the skills by `--ref` set to the store commit that added the quality gate. Never drop
 either pin, or swap them for `@latest` / `main`:
 
 ```bash
 npx -y @aliendreamer/ai-skills@1.0.0 add developer-flow context-hooks web-security-audit \
   llm-setup-audit md-files-audit [audit-package-version] [azure-devops-workflow] \
-  --ref abc5f70d8ec8132760479514e5572869f9c74b62 \
+  --ref 43275de0cfbd63750ff29063abfb5b50a42bcbd4 \
   --agent <resolved-agent> --project --yes
 ```
 
@@ -208,7 +210,7 @@ Scan the repo root for these files to determine the sandbox domain and path list
 | Detected file | Project type | Network domains to add | Filesystem write paths to add |
 |---|---|---|---|
 | `package.json` | npm / Node | `registry.npmjs.org`, `*.npmjs.org`, `registry.yarnpkg.com`, `github.com`, `codeload.github.com`, `*.githubusercontent.com` | `~/.npm`, `~/.cache`, `~/.local/share/pnpm`, `/usr/local/share/.yarn-global` |
-| `*.csproj` or `*.sln` | .NET | `api.nuget.org`, `*.nuget.org`, `github.com`, `codeload.github.com`, `*.githubusercontent.com` | `~/.nuget`, `~/.dotnet` |
+| `*.csproj`, `*.sln` or `*.slnx` (also in subfolders) | .NET | `api.nuget.org`, `*.nuget.org`, `github.com`, `codeload.github.com`, `*.githubusercontent.com` | `~/.nuget`, `~/.dotnet` |
 | `pyproject.toml`, `setup.py`, or `requirements*.txt` | Python | `pypi.org`, `files.pythonhosted.org`, `github.com`, `codeload.github.com`, `*.githubusercontent.com` | `~/.cache/pip`, `~/.local` |
 | `Cargo.toml` | Rust | `crates.io`, `static.crates.io`, `github.com`, `codeload.github.com`, `*.githubusercontent.com` | `~/.cargo` |
 | `go.mod` | Go | `proxy.golang.org`, `sum.golang.org`, `github.com`, `codeload.github.com`, `*.githubusercontent.com` | `~/go` |
@@ -266,6 +268,28 @@ Union the two sets into a list of plugin IDs. Present them to the user:
 > "Detected plugins: [list]. Which should be enabled? (Select all that apply, or say 'all' / 'none'.)"
 
 Wait for the user's answer before continuing. Build the `enabledPlugins` map: `{ "<id>": true/false }` per the user's selection.
+
+#### Plugins for the detected stack
+
+Detection only finds plugins the user already has. For a **.NET** repo (2.2), also offer Microsoft's plugins from
+`dotnet/skills`, even when none are installed. Show the commands, say that the `dotnet` plugin starts a C# language
+server through `dnx roslyn-language-server --prerelease` whose version the pin does not cover, and wait for an OK:
+
+```bash
+claude plugin marketplace add dotnet/skills#33c0c744b09ba5c8c0f73b0ec12cbedbc8806412 --scope project  # 2026-12-18
+claude plugin install dotnet@dotnet-agent-skills --scope project
+claude plugin install dotnet-aspnetcore@dotnet-agent-skills --scope project  # only for a web project
+claude plugin install dotnet-data@dotnet-agent-skills --scope project        # only when it uses EF Core
+claude plugin install dotnet-test@dotnet-agent-skills --scope project
+```
+
+- **Check `claude --version` first.** Pinning to a commit needs 2.1.324 or later. On an older version ask the user to
+  update; never drop the pin or swap it for a branch.
+- Run them **after** 2.5 has written `settings.json`. They add `extraKnownMarketplaces` and `enabledPlugins` to it.
+- **Committed settings don't install anything for teammates.** Add the approved `install` commands to the README's
+  setup section, for each person to run once.
+- If the repo has endpoint conventions of its own (FastEndpoints, for example), say in the instruction file, outside
+  the setup-flow markers, that they win over plugin skills: `dotnet-aspnetcore` recommends minimal APIs.
 
 ### 2.5 Compose and write `.claude/settings.json`
 
@@ -401,9 +425,11 @@ inert until the scripts exist.
 
 ### 2.5a Install the hook kit
 
-Invoke the `context-hooks` skill and follow it. In summary:
+Follow the `context-hooks` skill for the files only. The `settings.json` entries come from 2.5 through the merge rules,
+and the quality gate from 2.5c. In summary:
 
-1. Copy its `kit/` to `.claude/claude-hooks/` and ensure the `.sh` files are executable.
+1. Copy its `kit/` to `.claude/claude-hooks/` and ensure the `.sh` files are executable. If that folder already exists,
+   refresh only the `.sh` files, as the skill describes: `context/` and `gates.txt` belong to the repo.
 2. `context/prefer-serena.txt` ships ready to use — keep it, unless the agent instruction file
    already carries that guidance always-loaded, in which case delete it so the hook stays silent.
 3. `context/dev-flow.full.txt` is repo-specific. **Ask before producing it** — writing it means
@@ -466,8 +492,52 @@ only to hooks whose whole purpose is injecting text.
 | `sandbox` root flags | Set only if the key is absent; never overwrite |
 | `permissions.allow` | Append entries not already present |
 | `permissions.deny` | Append entries not already present |
-| `hooks` | **Replace, then add.** First apply 2.5b: any existing entry whose `command` contains literal `hookSpecificOutput` or `additionalContext` is a previous-generation inline hook — replace it with this version's entry for the same event/matcher. Then add remaining missing entries; skip true duplicates — for entries with a `matcher`: match on event + matcher + command; for `UserPromptSubmit` (no matcher): match on event + command string. Never append a text-injecting hook beside one it supersedes: both would fire |
+| `hooks` | **Replace, then add.** First apply 2.5b: any existing entry whose `command` contains literal `hookSpecificOutput` or `additionalContext` is a previous-generation inline hook — replace it with this version's entry for the same event/matcher. Then add remaining missing entries; skip true duplicates — for entries with a `matcher`: match on event + matcher + command; for `UserPromptSubmit` and `Stop` (no matcher): match on event + command string. Never append a text-injecting hook beside one it supersedes: both would fire |
+| `extraKnownMarketplaces` | Add a marketplace only if its name is absent; if it exists with another source or `ref`, show both and ask |
 | `enabledPlugins` | Add new keys from detection; preserve existing values; only update values user explicitly chose |
+
+### 2.5c Quality gate (ask first)
+
+Without this step nothing makes an agent run the repo's checks: `developer-flow` asks for it, but only a Stop hook can
+hold the agent to it. The hook, `quality-gate.sh`, comes with the kit from 2.5a. It runs each line of
+`.claude/claude-hooks/gates.txt` when the agent tries to finish, and sends it back while one fails.
+
+1. **An existing `gates.txt`** → keep it. If the Stop entry is missing, show the list and ask as in step 3. If both
+   exist, there is nothing to do unless the repo's checks have changed; then propose the change.
+2. **Find the commands.** CI config first, then `package.json` scripts, `nx.json` targets, `Makefile`, `*.slnx`. Keep
+   the fast checks: format, lint, typecheck, unit tests, dead code. Leave production builds, coverage and end-to-end
+   to CI. Use the package manager CI uses, and only commands that check, never ones that rewrite files
+   (`prettier --check`, not `--write`). In an Nx workspace prefer one `nx affected -t …` line. If the repo was built
+   from `dotnet-webapi`, `fe-ssr-tanstack` or `nx-monorepo`, use the list that prompt gives.
+3. **Show the list and ask:**
+
+   > "Shall I run these checks every time the agent tries to finish, and send it back while one fails? [list]"
+
+4. **Agreed** → run each command once. One that is already red would send the agent back on every change, so report it
+   and leave it out until it is fixed. All of them together should take a minute or two; the hook gives up and reports
+   a failure at nine.
+5. **Write `gates.txt`**, one command per line, and add this entry. **Declined** → write neither, and carry on with the
+   rest.
+
+```json
+{
+  "Stop": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "\"${CLAUDE_PROJECT_DIR:-.}/.claude/claude-hooks/quality-gate.sh\"",
+          "timeout": 600,
+          "statusMessage": "Running quality gates"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Never add `async` or `asyncRewake` to it: a background hook cannot stop the agent from finishing. If the repo already
+has a Stop hook that runs the same checks, show it to the user and offer to replace it, so they don't run twice.
 
 ### 2.6 Report
 
@@ -476,7 +546,8 @@ After writing `.claude/settings.json`, tell the user:
 - Path written: `.claude/settings.json`
 - Sections written: which top-level keys were added/updated
 - Prettier hook: included or skipped (reason)
-- Plugins enabled/disabled: the final map
+- Plugins enabled/disabled: the final map, and the command teammates run for any stack plugin
+- Quality gate: the commands in `gates.txt`, any left out and why, or "declined"
 - If merge: which keys already existed and were preserved
 - **Hooks replaced (2.5b): one line per replaced entry, quoting the old command.** This rewrites
   configuration the user may have hand-edited, so it must be visible here and reviewable in
@@ -566,6 +637,8 @@ Report which keys were added and which already existed.
 | Setting `failIfUnavailable: false` everywhere | Keep `true` for local dev; only relax it for CI / WSL2 / unsupported platforms |
 | Assuming `.claude/settings.json` lives at repo root | It lives at `.claude/settings.json` relative to the repo |
 | Not deduplicating domain/path lists | Use a Set merge; sort the result |
+| Writing `gates.txt` without asking, or with slow or already failing checks | Show the list first; keep it fast and green |
+| Making the quality-gate hook `async` | A background hook enforces nothing; keep it synchronous |
 | Auto-enabling all detected plugins | Always ask the user; never auto-enable |
 | Writing the PAT or any secret into settings.json | `secrets.json` is the home for secrets; never touch them here |
 | Overwriting an existing `.vscode/settings.json` | Merge only the missing `files.exclude` keys; a developer's editor config is theirs |
@@ -588,7 +661,7 @@ files or services. It only points the user at the skill that does.
 
    ```bash
    npx -y @aliendreamer/ai-skills@1.0.0 add setup-wsl \
-     --ref abc5f70d8ec8132760479514e5572869f9c74b62 --agent <resolved-agent> --global --yes
+     --ref 43275de0cfbd63750ff29063abfb5b50a42bcbd4 --agent <resolved-agent> --global --yes
    ```
 
    Do not run it, and do not continue into `setup-wsl` from here.
