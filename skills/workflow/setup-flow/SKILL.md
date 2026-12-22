@@ -508,7 +508,7 @@ hold the agent to it. The hook, `quality-gate.sh`, comes with the kit from 2.5a.
    the fast checks: format, lint, typecheck, unit tests, dead code. Leave production builds, coverage and end-to-end
    to CI. Use the package manager CI uses, and only commands that check, never ones that rewrite files
    (`prettier --check`, not `--write`). In an Nx workspace prefer one `nx affected -t …` line. If the repo was built
-   from `dotnet-webapi`, `fe-ssr-tanstack` or `nx-monorepo`, use the list that prompt gives.
+   from `dotnet-webapi`, `fastify-webapi`, `fe-ssr-tanstack` or `nx-monorepo`, use the list that prompt gives.
 3. **Show the list and ask:**
 
    > "Shall I run these checks every time the agent tries to finish, and send it back while one fails? [list]"

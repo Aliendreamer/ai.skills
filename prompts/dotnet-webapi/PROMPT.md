@@ -15,7 +15,7 @@ author: Aliendreamer
 
 A reusable build playbook for the **.NET API** we build: FastEndpoints + EF Core (Npgsql), Keycloak as the IdP, and a
 **server-owned opaque-cookie session** (tokens never leave the server; logout revokes the session). This is the BE half
-of the BFF stack, buildable on its own. Follow it top to bottom.
+of the BFF stack, buildable on its own. `fastify-webapi` builds the same API on Node.js. Follow it top to bottom.
 
 ## How Claude must work on this
 

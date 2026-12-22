@@ -3,7 +3,7 @@
 #
 #   tools/coverage-report.sh
 #
-# Frontend: vitest v8 (runs anywhere). Backend: unit + integration merged via ReportGenerator —
+# Frontend: vitest v8 (runs anywhere). Backend: unit + integration, merged —
 # the integration tests use Testcontainers, so a Docker daemon must be running.
 set -uo pipefail
 cd "$(dirname "$0")/.."

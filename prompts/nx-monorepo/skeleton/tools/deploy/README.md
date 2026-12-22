@@ -32,7 +32,7 @@ pnpm push:backend    # one app (also push:frontend, push:proxy)
 
 `build` never publishes. The proxy has no compile step, so its `build` target is `validate`: build
 the image locally and run `nginx -t`, with no credentials needed, so it is safe in the PR gate. For
-`frontend` and `backend`, `build` is the app compile (Vite / `dotnet build`). Publish with the `push`
+`frontend` and `backend`, `build` is the app compile . Publish with the `push`
 target: `nx run-many -t push`, not `-t build`.
 
 ### Modes
@@ -54,7 +54,7 @@ resolves them at load time, so `validate` maps each `proxy_pass` host to a dummy
    - `proxy` → `$IMAGE_NAMESPACE/<app-name>-proxy`, context `apps/proxy`, `apps/proxy/Dockerfile`
    - `frontend` → `$IMAGE_NAMESPACE/<app-name>-frontend`, context repo root,
      `apps/frontend/Dockerfile` (the SSR/BFF build needs the pnpm workspace root)
-   - `backend` → `$IMAGE_NAMESPACE/<app-name>-backend`, context `apps/backend`,
+   - `backend` → `$IMAGE_NAMESPACE/<app-name>-backend`, the context named in `tools/deploy/backend-context`,
      `apps/backend/Dockerfile`
 2. Computes the tag `TAG=$(date +%Y%m%d).$(git rev-parse --short HEAD)` — e.g. `20260720.f0a04ce`.
    **This tag is the deployable version and the rollback unit.**

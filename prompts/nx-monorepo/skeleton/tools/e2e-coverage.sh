@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instrumented end-to-end coverage: build a production coverage stack (SSR BFF instrumented with istanbul
-# via the custom vite plugin, backend under dotnet-coverage), drive it with the Playwright suite, then
+# via the custom vite plugin, backend under its own collector), drive it with the Playwright suite, then
 # flush + report line coverage from both.
 #
 #   tools/e2e-coverage.sh              # full run: build → up → e2e → collect → report → down
@@ -65,21 +65,20 @@ echo "==> Running the E2E suite (instrumented)…"
 # identical host src paths, since both bundles were instrumented from the same build).
 export CLIENT_COVERAGE_DIR="$PWD/$COVDIR/ssr/out"
 mkdir -p "$CLIENT_COVERAGE_DIR"
-# Cap workers: the backend runs under dotnet-coverage (slower), so fewer concurrent loaders avoids the
+# Cap workers: the backend is slower under its collector, so fewer concurrent loaders avoids the
 # transient 500s that otherwise flake the create-heavy specs. Keep going even if a spec fails — we still
 # want whatever coverage was exercised.
 export PW_WORKERS="${PW_WORKERS:-4}"
 pnpm -C apps/frontend exec playwright test || echo "    (some specs failed — collecting coverage anyway)"
 
 echo "==> Flushing the collectors — SSR flushes on SIGINT (the node preload dumps __coverage__); the backend"
-echo "    collector is finalized via its named session's shutdown command run inside the container…"
+echo "    collector is finalized by tools/localdev/flush-backend-coverage.sh…"
 "${COMPOSE[@]}" kill -s SIGINT "$FE_SVC" 2>/dev/null || true
-# `dotnet-coverage shutdown <session>` stops the collect session, writes the cobertura, and exits the
-# server — the documented reliable path for a long-running server (signals to the collector don't flush).
-"${COMPOSE[@]}" exec -T "$BE_SVC" dotnet-coverage shutdown ccbackend 2>/dev/null || true
-# Wait for BOTH artifacts before stopping. dotnet-coverage takes several seconds post-signal to finalize
-# and write its report; the previous code waited only for the SSR dump, so the follow-up `stop` (SIGKILL
-# after the grace period) truncated dotnet-coverage mid-write — that's why the cobertura was never there.
+# How a collector is told to finish depends on the backend's language. The contract: it leaves a Cobertura
+# report at coverage-e2e/backend/backend.cobertura.xml.
+tools/localdev/flush-backend-coverage.sh "${COMPOSE[@]}" || true
+# Wait for BOTH artifacts before stopping: a collector can take several seconds to write its report, and
+# stopping the container meanwhile (SIGKILL after the grace period) would truncate it.
 echo "    waiting up to 90s for both coverage artifacts to land…"
 for _ in $(seq 1 90); do
   ssr_ready=0
@@ -111,7 +110,7 @@ if [[ -f "$BE" ]]; then
   rate=$(grep -oE 'line-rate="[0-9.]+"' "$BE" | head -1 | grep -oE '[0-9.]+' || echo "")
   [[ -n "$rate" ]] && awk -v r="$rate" 'BEGIN{ printf "  lines %.1f%%\n", r*100 }' || echo "  (cobertura found but no line-rate parsed — see $BE)"
 else
-  echo "  (no $BE — dotnet-coverage didn't flush. Check: ${COMPOSE[*]} logs backend)"
+  echo "  (no $BE — the collector didn't flush. Check: ${COMPOSE[*]} logs backend)"
 fi
 
 echo

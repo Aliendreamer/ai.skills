@@ -10,7 +10,7 @@
 #   app.<app-name>.localhost                       → frontend (SSR BFF)
 #   app.<app-name>.localhost/api/                  → backend API (same origin, like the prod nginx proxy)
 #   app.<app-name>.localhost/auth/realms|resources → Keycloak OIDC (same origin as the app, like prod)
-#   api.<app-name>.localhost                       → backend API (Scalar/Swagger, curl; local only)
+#   api.<app-name>.localhost                       → backend API (Scalar, curl; local only)
 #   keycloak.<app-name>.localhost/auth/admin       → Keycloak admin console (never on the app host)
 #   redisinsight.<app-name>.localhost              → RedisInsight
 #   localhost:8080                                 → Traefik dashboard
@@ -19,7 +19,7 @@
 # answer 502.
 #
 # Frontend + backend run with live reload: source is bind-mounted from apps/* and they run in watch
-# mode (Vite HMR / `dotnet watch`). First start is slow (in-container restore/install); later starts
+# mode. First start is slow (in-container restore/install); later starts
 # reuse the named caches. Dev secrets are non-sensitive local defaults.
 #
 # Paths below are relative to THIS file (tools/localdev/): repo-root assets use ../../.
@@ -161,40 +161,10 @@ services:
     restart: "no"
 
   backend:
-    build:
-      context: ../../apps/backend
-      dockerfile: ../../tools/localdev/backend.dev.Dockerfile
-    environment:
-      ASPNETCORE_ENVIRONMENT: Development
-      ASPNETCORE_HTTP_PORTS: "8080"
-      # The issuer is on the app host, exactly as the browser sees it (see the proxy's network aliases).
-      Keycloak__Authority: http://app.<app-name>.localhost/auth/realms/<Realm>
-      Keycloak__Audience: ""
-      Keycloak__ClientId: <app-name>_api
-      Keycloak__ClientSecret: <app-name>-dev-secret
-      Keycloak__CallbackUri: http://app.<app-name>.localhost/api/auth/callback
-      Keycloak__PostLogoutRedirectUri: http://app.<app-name>.localhost
-      Keycloak__AppBaseUrl: http://app.<app-name>.localhost
-      SessionCookies__SessionName: <app-name>_sid
-      SessionCookies__PkceName: <app-name>_pkce
-      AllowedCorsOrigins__0: http://app.<app-name>.localhost
-      AllowedCorsOrigins__1: http://localhost:3000
-      # Anchored regex for origins with too many subdomains to list one by one. Sample — replace or drop.
-      AllowedCorsOriginPatterns__0: ^https://[a-z0-9-]+\.example\.com$
-      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=<app-name>;Username=<app-name>;Password=<app-name>"
-      ConnectionStrings__Redis: "redis:6379"
-    volumes:
-      - ../../apps/backend:/src
-      # Keep host-built artifacts out of the container (and vice versa).
-      - /src/bin
-      - /src/obj
-    healthcheck:
-      # The first start restores and builds inside the container, so give it time before counting failures.
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/health >/dev/null || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 180s
+    # Build, environment and volumes depend on the backend's language: see backend.yml.
+    extends:
+      file: backend.yml
+      service: backend
     # No extra_hosts: the proxy's network alias resolves app.<app-name>.localhost to Traefik on this
     # network, and Traefik's ports are loopback-only, so the host gateway could not reach them anyway.
     depends_on:

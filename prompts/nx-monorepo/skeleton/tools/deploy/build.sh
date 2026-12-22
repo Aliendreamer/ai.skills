@@ -44,9 +44,9 @@ case "$APP" in
     DOCKERFILE="$REPO_ROOT/apps/frontend/Dockerfile"
     ;;
   backend)
-    # Publishes the project (not the .slnx); context is the backend dir.
+    # The build context depends on the backend's language; backend-context holds it, relative to the repo root.
     IMAGE_NAME="${IMAGE_PREFIX}<app-name>-backend"
-    CONTEXT="$REPO_ROOT/apps/backend"
+    CONTEXT="$REPO_ROOT/$(cat "$SCRIPT_DIR/backend-context")"
     DOCKERFILE="$REPO_ROOT/apps/backend/Dockerfile"
     ;;
   *)

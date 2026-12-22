@@ -2,5 +2,5 @@
 apps/backend/openapi/openapi.json
 apps/frontend/src/lib/api/schema.d.ts
 
-# Backend appsettings — sensitive/secret-bearing config; never reformat (agent-off-limits).
+# Backend config files can hold secrets: never reformat (agent-off-limits).
 apps/backend/Config/

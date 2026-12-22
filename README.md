@@ -198,10 +198,12 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 
 ### Prompts
 
-- `nx-monorepo` — the Nx + pnpm workspace the two app prompts drop into: task wiring, commit hygiene,
-  a docker-compose local-dev stack, cross-language test/coverage, and Nx Release across .NET and JS.
+- `nx-monorepo` — the Nx + pnpm workspace the app prompts drop into, with a .NET or Fastify backend: task
+  wiring, commit hygiene, a docker-compose local-dev stack, test/coverage for every app, and Nx Release.
 - `dotnet-webapi` — build a .NET FastEndpoints backend (EF/Postgres, Keycloak, cookie sessions),
   public or private behind an SSR BFF.
+- `fastify-webapi` — build the same API with Fastify and TypeScript (plain SQL on Postgres, Keycloak,
+  server-side sessions), with the `mcollina` skills installed.
 - `fe-ssr-tanstack` — build the TanStack Start SSR BFF frontend half.
 
 ## Repository layout

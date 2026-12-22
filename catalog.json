@@ -422,6 +422,30 @@
       "path": "prompts/dotnet-webapi"
     },
     {
+      "id": "fastify-webapi",
+      "type": "prompt",
+      "description": "Build a production-shaped Fastify backend in TypeScript that Node runs without a build — the same web API as dotnet-webapi: Keycloak login through @fastify/oauth2, server-side sessions with real revocation, plain SQL on Postgres, node:test with a coverage gate. Installs the mcollina Fastify, OAuth, Node and TypeScript skills.",
+      "tags": [
+        "fastify",
+        "nodejs",
+        "typescript",
+        "postgres",
+        "keycloak",
+        "backend",
+        "auth"
+      ],
+      "agents": [
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot"
+      ],
+      "version": "0.1.0",
+      "appPattern": "fastify-backend",
+      "path": "prompts/fastify-webapi"
+    },
+    {
       "id": "fe-ssr-tanstack",
       "type": "prompt",
       "description": "Build a TanStack Start SSR frontend that acts as the BFF — fetches page data server-to-server from an internal API through server functions, while the edge routes auth straight to that API, so the browser only ever talks to the app origin (no API host or token in the client).",
@@ -440,7 +464,7 @@
         "gemini",
         "copilot"
       ],
-      "version": "0.4.0",
+      "version": "0.5.0",
       "appPattern": "fe-ssr-tanstack",
       "path": "prompts/fe-ssr-tanstack"
     },
@@ -557,7 +581,7 @@
     {
       "id": "nx-monorepo",
       "type": "prompt",
-      "description": "Scaffold the Nx + pnpm workspace that holds a .NET API, a TanStack Start SSR frontend and an nginx proxy — task wiring and caching, commit hygiene, a docker-compose local-dev stack with Postgres/Redis/Keycloak, cross-language test and coverage runs, and Nx Release that versions .csproj alongside package.json. Ships the config as real files in skeleton/ rather than describing them, so they arrive identical. Folder-based agents only.",
+      "description": "Scaffold the Nx + pnpm workspace that holds a .NET or Fastify API, a TanStack Start SSR frontend and an nginx proxy — task wiring and caching, commit hygiene, a docker-compose local-dev stack with Postgres/Redis/Keycloak, cross-language test and coverage runs, and Nx Release that versions .csproj alongside package.json. Ships the config as real files in skeleton/ rather than describing them, so they arrive identical. Folder-based agents only.",
       "tags": [
         "monorepo",
         "nx",
@@ -567,6 +591,7 @@
         "release",
         "tooling",
         "dotnet",
+        "fastify",
         "tanstack"
       ],
       "agents": [
@@ -574,7 +599,7 @@
         "codex",
         "copilot"
       ],
-      "version": "0.3.0",
+      "version": "0.4.0",
       "appPattern": "nx-monorepo",
       "path": "prompts/nx-monorepo"
     },

@@ -5,7 +5,7 @@
 #   tools/test-all.sh --no-e2e     # skip the browser E2E (still runs unit + backend integration)
 #
 # Layers:
-#   - unit + lint      → fast, Docker-free (frontend vitest, backend xUnit InMemory)
+#   - unit + lint      → fast, Docker-free (both apps)
 #   - integration      → backend Testcontainers (needs Docker)
 #   - e2e              → frontend Playwright against the live stack (needs Docker + the stack up)
 set -euo pipefail

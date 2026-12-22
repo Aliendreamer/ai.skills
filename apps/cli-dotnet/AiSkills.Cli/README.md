@@ -75,7 +75,8 @@ reports it and still installs the rest.
 ## What's in the store
 
 Skills are grouped by category (`workflow`, `frontend`, `dependencies`, `quality`, `agent-setup`, `puzzles`).
-Prompts are app-pattern starters (`nx-monorepo`, `dotnet-webapi`, `fe-ssr-tanstack`). Run
+Prompts are app-pattern starters (`nx-monorepo`, `dotnet-webapi`, `fastify-webapi`,
+`fe-ssr-tanstack`). Run
 `ai-skills list` for the live catalog, or see the
 [repository README](https://github.com/Aliendreamer/ai.skills#whats-in-the-store) for descriptions.
 

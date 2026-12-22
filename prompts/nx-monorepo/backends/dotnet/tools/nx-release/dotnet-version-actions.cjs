@@ -7,8 +7,9 @@
  * `apps/backend/Directory.Build.props`. This class teaches Nx Release to read the current version
  * from, and write the new version to, that property.
  *
- * Wired via the backend project's `release.version.versionActions` (see apps/backend/project.json)
- * with `currentVersionResolver: "disk"`. `VersionActions` is a public export of `nx/release`.
+ * Wired via the backend project's `release.version.versionActions` (see apps/backend/project.json).
+ * Nx takes the current version from the last git tag, and from here when there is none yet
+ * (`fallbackCurrentVersionResolver` in nx.json). `VersionActions` is a public export of `nx/release`.
  */
 const { join } = require('node:path')
 const { VersionActions } = require('nx/release')

@@ -8,17 +8,6 @@
       "!{projectRoot}/dist/**",
       "sharedGlobals"
     ],
-    "dotnet": [
-      "{projectRoot}/**/*.cs",
-      "{projectRoot}/**/*.csproj",
-      "{projectRoot}/**/*.slnx",
-      "{projectRoot}/Directory.Build.props",
-      "{projectRoot}/Directory.Packages.props",
-      "{projectRoot}/coverage.runsettings",
-      "!{projectRoot}/bin/**/*",
-      "!{projectRoot}/obj/**/*",
-      "!{projectRoot}/TestResults/**/*"
-    ],
     "sharedGlobals": ["{workspaceRoot}/nx.json"]
   },
   "targetDefaults": {
@@ -64,8 +53,7 @@
       "backend": {
         "projects": ["backend"],
         "version": {
-          "conventionalCommits": true,
-          "versionActions": "./tools/nx-release/dotnet-version-actions.cjs"
+          "conventionalCommits": true
         }
       }
     }

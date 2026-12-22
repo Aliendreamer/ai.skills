@@ -1,0 +1,33 @@
+# The Fastify backend service. docker-compose.yml extends it; do not run this file by itself.
+# Paths are relative to this file (tools/localdev/).
+
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: tools/localdev/backend.dev.Dockerfile
+    environment:
+      NODE_ENV: development
+      PORT: "8080"
+      # The issuer is on the app host, exactly as the browser sees it (see the proxy's network aliases).
+      KEYCLOAK_ISSUER: http://app.<app-name>.localhost/auth/realms/<Realm>
+      KEYCLOAK_CLIENT_ID: <app-name>_api
+      KEYCLOAK_CLIENT_SECRET: <app-name>-dev-secret
+      APP_BASE_URL: http://app.<app-name>.localhost
+      SESSION_SECRET: <app-name>-dev-session-secret-change-me-in-production
+      SESSION_COOKIE_NAME: <app-name>_sid
+      PKCE_COOKIE_NAME: <app-name>_pkce
+      CORS_ORIGINS: http://app.<app-name>.localhost,http://localhost:3000
+      DATABASE_URL: postgres://<app-name>:<app-name>@postgres:5432/<app-name>
+    volumes:
+      - ../../apps/backend:/app/apps/backend
+      # Keep node_modules in the container (don't let the host's shadow it).
+      - /app/node_modules
+      - /app/apps/backend/node_modules
+    healthcheck:
+      # The first start waits for Keycloak, so give it time before counting failures.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 150s

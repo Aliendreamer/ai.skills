@@ -1,7 +1,6 @@
 root = true
 
-# Repo-wide defaults. The .NET backend keeps its own (root = true) .editorconfig under
-# apps/backend, which takes precedence for C# files.
+# Repo-wide defaults. An app may keep its own .editorconfig, which takes precedence there.
 [*]
 charset = utf-8
 end_of_line = lf

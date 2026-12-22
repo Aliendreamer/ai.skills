@@ -1,0 +1,5 @@
+# The backend images build from the repo root.
+.git
+.nx
+**/node_modules
+**/.env*

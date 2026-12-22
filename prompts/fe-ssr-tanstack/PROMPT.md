@@ -7,7 +7,7 @@ description:
 type: prompt
 tags: [frontend, tanstack, ssr, bff, typescript, auth]
 agents: [claude, codex, cursor, gemini, copilot]
-version: 0.4.0
+version: 0.5.0
 appPattern: fe-ssr-tanstack
 author: Aliendreamer
 ---
@@ -19,13 +19,14 @@ BFF. The browser only ever talks to `app.<slug>.localhost`. Page data is fetched
 functions; `/api/*` (auth included) and Keycloak's OIDC paths are routed by the **edge** on the same host. No API host,
 no token, no `VITE_API_URL` in the client bundle.
 
-Pairs with a cookie-session .NET API — see `dotnet-webapi` 0.3.0 or later, built in its **behind an SSR BFF, one
-origin** mode. Both apps drop into the `nx-monorepo` workspace skeleton, which supplies the Nx wiring, the local-dev
-stack and the nginx proxy that fronts them in production. Follow this top to bottom.
+Pairs with a cookie-session API: `dotnet-webapi` 0.3.0 or later (built in its **behind an SSR BFF, one origin** mode)
+or `fastify-webapi`. They expose the same API, so nothing here depends on which one you use. Both apps drop into the
+`nx-monorepo` workspace skeleton, which supplies the Nx wiring, the local-dev stack and the nginx proxy that fronts
+them in production. Follow this top to bottom.
 
 ## Architecture — the organizing rule
 
-> **One host is exposed: `app.`. The edge (nginx in production, Traefik locally) routes it: `/api/*` to the .NET API,
+> **One host is exposed: `app.`. The edge (nginx in production, Traefik locally) routes it: `/api/*` to the API,
 > `/auth/realms/*` and `/auth/resources/*` to Keycloak, everything else to the SSR server. The API owns the session
 > and the tokens; the SSR server renders pages with data it fetches server-to-server.**
 
@@ -33,9 +34,9 @@ stack and the nginx proxy that fronts them in production. Follow this top to bot
 Browser ──► app.<slug>.localhost  (the ONLY browser origin, the ONLY exposed host)
                  │
            edge (nginx in prod / Traefik locally)
-                 ├── /api/*  (auth included) ──────────────► .NET API ──► Keycloak (code exchange, refresh)
+                 ├── /api/*  (auth included) ──────────────► the API ──► Keycloak (code exchange, refresh)
                  ├── /auth/realms/*, /auth/resources/* ────► Keycloak (login form, OIDC endpoints)
-                 └── everything else ──► SSR server ──server fn──► .NET API  (internal API_URL, auth cookies forwarded)
+                 └── everything else ──► SSR server ──server fn──► the API  (internal API_URL, auth cookies forwarded)
 ```
 
 - **Auth is not proxied by the SSR server.** The browser goes to `/api/auth/login|callback` and POSTs
@@ -317,7 +318,7 @@ compose; **only the edge publishes a port** (bind it to `127.0.0.1`):
 - `keycloak` (26): `start-dev --import-realm`; `KC_HTTP_RELATIVE_PATH=/auth`, `KC_HOSTNAME_STRICT=false`,
   `KC_HTTP_ENABLED=true`, `KC_PROXY_HEADERS=xforwarded` (hostname from the forwarded host — no `KC_HOSTNAME`);
   mount the realm directory; keep `data/` in a volume.
-- `<be-service>` (build the BE — see `dotnet-webapi`): Authority
+- `<be-service>` (build the BE — see `dotnet-webapi` or `fastify-webapi` for its setting names): Authority
   `http://app.<slug>.localhost/auth/realms/<Realm>`, ClientId `<slug>_api`, secret,
   **`CallbackUri=http://app.<slug>.localhost/api/auth/callback`**, AppBaseUrl/PostLogout
   `http://app.<slug>.localhost`, cookie names `<slug>_sid`/`<slug>_pkce` (no cookie `Domain`), Postgres conn.

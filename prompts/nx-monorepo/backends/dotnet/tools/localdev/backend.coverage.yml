@@ -1,0 +1,29 @@
+# The .NET backend service under dotnet-coverage. docker-compose.coverage.yml extends it.
+
+services:
+  backend:
+    build:
+      context: ../../apps/backend
+      dockerfile: ../../tools/localdev/backend.coverage.Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      Keycloak__Authority: http://app.<app-name>.localhost/auth/realms/<Realm>
+      Keycloak__Audience: ""
+      Keycloak__ClientId: <app-name>_api
+      Keycloak__ClientSecret: <app-name>-dev-secret
+      Keycloak__CallbackUri: http://app.<app-name>.localhost/api/auth/callback
+      Keycloak__PostLogoutRedirectUri: http://app.<app-name>.localhost
+      Keycloak__AppBaseUrl: http://app.<app-name>.localhost
+      SessionCookies__SessionName: <app-name>_sid
+      SessionCookies__PkceName: <app-name>_pkce
+      AllowedCorsOrigins__0: http://app.<app-name>.localhost
+      AllowedCorsOrigins__1: http://localhost:3000
+      # Anchored regex for origins with too many subdomains to list one by one. Sample — replace or drop.
+      AllowedCorsOriginPatterns__0: ^https://[a-z0-9-]+\.example\.com$
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=<app-name>;Username=<app-name>;Password=<app-name>"
+      ConnectionStrings__Redis: "redis:6379"
+    volumes:
+      - ./coverage-e2e/backend:/cov
+    # dotnet-coverage needs a moment to flush the report on SIGTERM; give it a longer stop grace.
+    stop_grace_period: 40s

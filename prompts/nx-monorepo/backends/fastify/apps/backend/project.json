@@ -1,0 +1,19 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "backend",
+  "projectType": "application",
+  "targets": {
+    "push": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tools/deploy/build.sh backend"
+      }
+    },
+    "deploy": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "echo 'deploy not configured: replace this target with your deploy mechanism (see tools/deploy/README.md)' >&2; exit 1"
+      }
+    }
+  }
+}

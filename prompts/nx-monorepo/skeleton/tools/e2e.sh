@@ -37,7 +37,7 @@ echo "==> Installing Playwright browsers (chromium)…"
 pnpm -C apps/frontend exec playwright install --with-deps chromium
 
 echo "==> Waiting for the app at ${BASE_URL} to serve through the backend (cold start compiles + migrates)…"
-# Traefik answering isn't enough: on a cold `dotnet watch` start the SSR renders a 200 "fetch failed"
+# Traefik answering isn't enough: on a cold start the SSR renders a 200 "fetch failed"
 # error page until the backend binds :8080. Anonymous `/` 302s to the login only once the SSR's
 # server-to-server call to the backend succeeds — so wait for that redirect, not just any response.
 msg="no response yet"
