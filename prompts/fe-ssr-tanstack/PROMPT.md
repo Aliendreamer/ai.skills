@@ -7,7 +7,7 @@ description:
 type: prompt
 tags: [frontend, tanstack, ssr, bff, typescript, auth]
 agents: [claude, codex, cursor, gemini, copilot]
-version: 0.3.0
+version: 0.4.0
 appPattern: fe-ssr-tanstack
 author: Aliendreamer
 ---
@@ -67,6 +67,43 @@ Ask me for **exactly one value**: the **FE project name** → pnpm package `<fe-
 `<slug>` for hosts (`app.<slug>.localhost`) and cookie names (`<slug>_sid`, `<slug>_pkce`). The only API config is
 the **server-side** `API_URL` (e.g. `http://<be-service>:8080`); it is never exposed to the client.
 
+## Agent tooling & quality gate
+
+Set this up right after `package.json` exists.
+
+### `typescript-magician` skill
+
+It helps with generics, inference and removing `any`. It comes from
+[`mcollina/skills`](https://github.com/mcollina/skills) (MIT). **Show me the command and wait for my OK before running
+it.**
+
+```bash
+npx -y skills@1.12.1 add "mcollina/skills#80b0da77af6efaed18e8741d9905cac5b95ead08" \
+  --skill typescript-magician --agent claude-code --copy -y
+```
+
+Change `--agent` for another agent. Commit the installed skill folder and `skills-lock.json`, so the whole team has the
+same version. If I decline, skip it and say so in the final report.
+
+### Quality gate
+
+These are the fast checks. With the `setup-flow` skill, give it this list for `gates.txt`, and a Stop hook runs them
+whenever the agent tries to finish. Without it, run them yourself before every "done".
+
+```text
+pnpm typecheck
+pnpm lint
+pnpm check
+pnpm test
+pnpm knip
+```
+
+In an `nx-monorepo` workspace use its single command instead: `pnpm nx affected -t lint check typecheck test knip`.
+
+**knip** reports unused files, exports and dependencies. It understands TanStack Start's routes, `routeTree.gen.ts`
+and `server.ts` without a config file, so don't add one. When it reports something, delete it. Add an ignore rule only
+for a proven false positive, with a comment saying why.
+
 ## Outcome (what exists when done)
 
 - Anonymous visit to `app.<slug>.localhost` → SSR guard redirects to `/api/auth/login?returnTo=…`.
@@ -82,7 +119,7 @@ TanStack Start (SSR) + TanStack Router (file-based) + TypeScript strict + Tailwi
 functions, so TanStack Query is optional), and **never add `VITE_API_URL`** — the only API config is the server-side
 `API_URL`.
 
-### `package.json` (baseline; drop Query if you don't use it client-side)
+### `package.json` (baseline)
 
 ```jsonc
 {
@@ -91,7 +128,6 @@ functions, so TanStack Query is optional), and **never add `VITE_API_URL`** — 
   "type": "module",
   "engines": { "node": ">=24" },
   "packageManager": "pnpm@11.5.2",
-  "imports": { "#/*": "./src/*" },
   "scripts": {
     "dev": "vite dev --port 3000",
     "generate-routes": "tsr generate",
@@ -104,6 +140,7 @@ functions, so TanStack Query is optional), and **never add `VITE_API_URL`** — 
     "lint": "eslint",
     "format": "prettier --write . && eslint --fix",
     "check": "prettier --check .",
+    "knip": "knip",
     "prepare": "husky",
   },
   "dependencies": {
@@ -111,13 +148,6 @@ functions, so TanStack Query is optional), and **never add `VITE_API_URL`** — 
     "tailwindcss": "4.3.0",
     "@tanstack/react-start": "1.168.25",
     "@tanstack/react-router": "1.170.15",
-    "@tanstack/react-router-ssr-query": "1.167.1",
-    "@tanstack/router-plugin": "1.168.18",
-    "@tanstack/react-store": "0.11.0",
-    "@tanstack/store": "0.11.0",
-    "i18next": "26.3.1",
-    "i18next-browser-languagedetector": "8.2.1",
-    "react-i18next": "17.0.8",
     "lucide-react": "1.17.0",
     "react": "19.2.7",
     "react-dom": "19.2.7",
@@ -140,6 +170,7 @@ functions, so TanStack Query is optional), and **never add `VITE_API_URL`** — 
     "eslint": "10.4.1",
     "husky": "9.1.7",
     "jsdom": "29.1.1",
+    "knip": "6.56.0",
     "lint-staged": "17.0.7",
     "prettier": "3.8.4",
     "typescript": "6.0.3",
@@ -149,6 +180,11 @@ functions, so TanStack Query is optional), and **never add `VITE_API_URL`** — 
 }
 ```
 
+- **Add these only when the code uses them**, or knip reports them as unused: `@tanstack/react-router-ssr-query`
+  `1.167.1` (TanStack Query), `@tanstack/react-store` + `@tanstack/store` `0.11.0`, and `i18next` `26.3.1` +
+  `react-i18next` `17.0.8` + `i18next-browser-languagedetector` `8.2.1`.
+- In an `nx-monorepo` workspace, `husky`, `lint-staged` and `@commitlint/*` live in the root `package.json`: leave them
+  and the `prepare` script out of the app's.
 - `.npmrc`: `save-exact=true` + empty `save-prefix=`.
 - `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (supply-chain cooldown),
   `onlyBuiltDependencies: [esbuild, lightningcss, unrs-resolver, '@parcel/watcher']`.
@@ -324,7 +360,7 @@ and realm roles `Admin`,`User`.
 
 ## Verify before claiming done
 
-- `pnpm generate-routes`, `typecheck`+`lint`+`test`+`build` clean. **Unit-test the pure pieces**: `backend.ts`
+- `pnpm generate-routes`, `typecheck`+`lint`+`check`+`test`+`knip`+`build` clean. **Unit-test the pure pieces**: `backend.ts`
   (`forwardCookieHeader` keeps only the auth cookies, empty/none → `null`; deadline aborts), `api-loaders.ts`
   (`loadMe` 401→null; data loaders 401→redirect, 5xx→throw), `settle` (data/error/redirect-passthrough),
   `login-redirect` (URL encoding, `reloadDocument`).
@@ -342,8 +378,9 @@ and realm roles `Admin`,`User`.
 
 ## Suggested build order
 
-1. (If OpenSpec) propose the spec. 2. FE data layer: `backend.ts` (+tests) → `api-loaders.ts` (+tests) → `api.ts`
-   server functions → `settle`. 3. FE routing: `createRootRouteWithContext` + router `context` → `login-redirect` +
-   `_authenticated` guard → `logout()` form POST → pages under `_authenticated/` as **loaders** feeding presentational
-   components; no browser API client, no `AuthProvider`, no `VITE_API_URL`, no auth route. 4. Point `API_URL` at the
-   backend, put the edge in front, and verify SSR-with-data, logout and revocation.
+1. `package.json`, agent tooling and quality gate; (if OpenSpec) propose the spec. 2. FE data layer: `backend.ts`
+   (+tests) → `api-loaders.ts` (+tests) → `api.ts` server functions → `settle`. 3. FE routing:
+   `createRootRouteWithContext` + router `context` → `login-redirect` + `_authenticated` guard → `logout()` form POST
+   → pages under `_authenticated/` as **loaders** feeding presentational components; no browser API client, no
+   `AuthProvider`, no `VITE_API_URL`, no auth route. 4. Point `API_URL` at the backend, put the edge in front, and
+   verify SSR-with-data, logout and revocation.

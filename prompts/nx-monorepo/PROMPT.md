@@ -8,7 +8,7 @@ description:
 type: prompt
 tags: [monorepo, nx, pnpm, workspace, docker-compose, release, tooling, dotnet, tanstack]
 agents: [claude, codex, copilot]
-version: 0.2.0
+version: 0.3.0
 appPattern: nx-monorepo
 author: Aliendreamer
 ---
@@ -57,7 +57,7 @@ Collect these before writing anything, and stop for the answers:
 
 ## Outcome (what exists when done)
 
-- An Nx + pnpm workspace with cached `build`/`test`/`lint` and a `dotnet` named input, so .NET
+- An Nx + pnpm workspace with cached `build`/`test`/`lint`/`typecheck` and a `dotnet` named input, so .NET
   changes do not bust the JS cache and vice versa.
 - Conventional commits enforced at commit time, and formatting applied to staged files.
 - `tools/localdev/stack.sh up` brings the whole system up: Postgres, Redis, RedisInsight, Keycloak
@@ -73,7 +73,7 @@ Collect these before writing anything, and stop for the answers:
 
 ### Task wiring — `nx.json`, `pnpm-workspace.yaml`, `package.json`
 
-`targetDefaults` caches `build`, `test` and `lint`, with `build` depending on `^build`. The
+`targetDefaults` caches `build`, `test`, `lint`, `typecheck`, `check` and `knip`, with `build` depending on `^build`. The
 `namedInputs.dotnet` entry is the piece worth understanding: without it, every JS change
 invalidates the backend's cache, because the default input is "everything in the project". It
 lists `.cs`, `.csproj`, `.slnx`, `Directory.Build.props` and the runsettings, and excludes `bin/`
@@ -218,9 +218,22 @@ the mechanism is environment-specific, and a generic one fails on first run for 
 
 ```bash
 pnpm install --frozen-lockfile
-nx affected -t lint test build      # PR gate
+nx affected -t lint check typecheck test knip build   # PR gate
 nx run-many -t push                 # on merge to the release branch
 ```
+
+`check` (Prettier), `typecheck` and `knip` are the frontend's `package.json` scripts, which Nx picks up
+as targets. The backend's `lint` target is `dotnet format --verify-no-changes`, and its build fails on warnings.
+
+The local quality gate is the same list without `build`. With the `setup-flow` skill, put this one line
+in `gates.txt`, and a Stop hook runs it whenever the agent tries to finish:
+
+```text
+pnpm nx affected -t lint check typecheck test knip
+```
+
+Work on a branch: `affected` compares with the base branch, so commits made straight to it look
+unaffected.
 
 Use `nx affected` on pull requests and `run-many` on the release branch. Nx's cache is what makes
 the PR gate fast; make sure CI restores it.
@@ -263,7 +276,7 @@ the PR gate fast; make sure CI restores it.
    `curl -s http://app.<app-name>.localhost/auth/realms/<Realm>/.well-known/openid-configuration`
    reports the issuer on the app host, and `/auth/admin/` on the app host does **not** reach
    Keycloak.
-4. `nx run-many -t lint test build` passes, and a second run is served from cache.
+4. `nx run-many -t lint check typecheck test knip build` passes, and a second run is served from cache.
 5. Touch a `.cs` file — the frontend's cached targets stay cached. Touch a `.ts` file — the
    backend's do.
 6. `nx release --dry-run` proposes a version for the backend read from `Directory.Build.props`.

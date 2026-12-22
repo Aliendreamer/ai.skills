@@ -262,7 +262,7 @@
     {
       "id": "context-hooks",
       "type": "skill",
-      "description": "Install Claude Code context-injection hooks that speak once per session instead of once per fire, so standing guidance stops accumulating in the conversation. Use when hooks are re-injecting the same text every turn, when token usage grows with session length, or when setting up a repo's hooks for the first time. Requires jq at runtime. Ships shell scripts, so it reaches folder-based agents only — cursor gets this guidance without the kit.",
+      "description": "Install Claude Code context-injection hooks that speak once per session instead of once per fire, so standing guidance stops accumulating in the conversation, plus an opt-in Stop hook that runs the repo's quality gates and sends the agent back while one fails. Use when hooks are re-injecting the same text every turn, when token usage grows with session length, when an agent finishes on failing checks, or when setting up a repo's hooks for the first time. Requires jq at runtime. Ships shell scripts, so it reaches folder-based agents only — cursor gets this guidance without the kit.",
       "tags": [
         "hooks",
         "context",
@@ -279,7 +279,7 @@
         "gemini",
         "copilot"
       ],
-      "version": "0.1.0",
+      "version": "0.2.0",
       "category": "agent-setup",
       "path": "skills/agent-setup/context-hooks"
     },
@@ -394,7 +394,7 @@
         "gemini",
         "copilot"
       ],
-      "version": "0.4.0",
+      "version": "0.5.0",
       "category": "workflow",
       "path": "skills/workflow/developer-flow"
     },
@@ -417,7 +417,7 @@
         "gemini",
         "copilot"
       ],
-      "version": "0.3.0",
+      "version": "0.4.0",
       "appPattern": "dotnet-backend",
       "path": "prompts/dotnet-webapi"
     },
@@ -440,7 +440,7 @@
         "gemini",
         "copilot"
       ],
-      "version": "0.3.0",
+      "version": "0.4.0",
       "appPattern": "fe-ssr-tanstack",
       "path": "prompts/fe-ssr-tanstack"
     },
@@ -574,7 +574,7 @@
         "codex",
         "copilot"
       ],
-      "version": "0.2.0",
+      "version": "0.3.0",
       "appPattern": "nx-monorepo",
       "path": "prompts/nx-monorepo"
     },

@@ -31,6 +31,15 @@
     },
     "lint": {
       "cache": true
+    },
+    "typecheck": {
+      "cache": true
+    },
+    "check": {
+      "cache": true
+    },
+    "knip": {
+      "cache": true
     }
   },
   "release": {

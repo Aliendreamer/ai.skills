@@ -10,7 +10,7 @@ metadata:
   type: skill
   tags: [workflow, tdd, quality, review]
   agents: [claude, codex, cursor, gemini, copilot]
-  version: 0.4.0
+  version: 0.5.0
   author: Aliendreamer
 ---
 
@@ -77,7 +77,7 @@ After implementing, in this order:
 - **Simplify** — `/simplify` (reuse, simplification, efficiency, altitude). Apply the fixes.
 - **Code review** — `superpowers:requesting-code-review` (or `/code-review`), after simplifying.
 
-### 5. Run the quality gates (ENFORCED — see below)
+### 5. Run the quality gates (see below)
 
 Run **all** the gates the repo defines (discover them — see Quality Gates). Fix every issue found before
 reporting complete.
@@ -131,11 +131,21 @@ Map those to the usual gate categories and run the ones that apply to what you c
 | Lint / static analysis | `eslint`, `ruff`, `clippy`, `golangci-lint`, analyzers |
 | Tests | `vitest`/`jest`, `pytest`, `dotnet test`, `cargo test`, `go test` |
 | Typecheck | `tsc --noEmit`, `mypy`/`pyright` |
+| Dead code | `knip` (unused files, exports, dependencies), `vulture`, `cargo machete` |
 | Markdown *(optional)* | `markdownlint-cli2` — run **md-files-audit** if the repo tracks `.md` files |
 
 **Scope to the change.** In a monorepo, prefer an `affected`/changed-scope target (e.g. `nx affected -t lint test
 build typecheck`); in a single repo, run the repo's gate scripts. **When in doubt, run the full set CI would run.**
 If any command exits non-zero or any test is red, the change is **not done** — fix it.
+
+**What enforces the gates.** In a repo with a `quality-gate.sh` Stop hook and a `gates.txt` beside it (the
+`context-hooks` kit, wired by `setup-flow`), the hook runs that list and sends you back while anything fails. The
+list holds only the fast checks, so still run the rest yourself: build, coverage, end-to-end. **Without that hook —
+any other agent, or a repo that hasn't set it up — nothing enforces the gates but you.** Run every one and read its
+output before reporting the change done.
+
+**Never get past a gate by removing or weakening it.** Don't delete a line from `gates.txt`, skip a test, or loosen a
+rule to turn a gate green. Fix the cause. Change the list only when the user asks for it.
 
 ## The Done Gate (non-negotiable)
 
@@ -144,7 +154,7 @@ A change is done ONLY when ALL of these are true and you have **seen the output*
 - [ ] Every new/changed behavior has a test covering it.
 - [ ] If a web endpoint was added or changed, its `.http` file is created/updated.
 - [ ] The change was simplified, then reviewed (simplify precedes review).
-- [ ] The repo's build + format + lint + typecheck gates are green.
+- [ ] The repo's build + format + lint + typecheck gates are green, and dead-code detection where the repo has it.
 - [ ] The repo's test gate is green.
 - [ ] The plan/proposal tasks for the change are checked off.
 - [ ] The user has approved and manually verified the change.
@@ -156,6 +166,7 @@ A change is done ONLY when ALL of these are true and you have **seen the output*
 - "It builds, so it's done." → Done = all gates + tests green, output seen, user verified.
 - "I'm confident it passes." → Confidence is not evidence. Run the gate, read the output.
 - "I don't know this repo's gates, I'll just run the build." → Discover the gates from CI/scripts first.
+- "The hook let me stop, so it's fine." → It lets you go when you're stuck, not when you're green. Read the output.
 - "I'll grep and hand-edit this code." → Use semantic/symbol-aware tools.
 - "Changed the endpoint, the `.http` file can wait." → It's part of this change. Update it now.
 - "I'll review it; simplifying is extra." → Simplify first, then review. Both, in that order.

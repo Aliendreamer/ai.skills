@@ -185,7 +185,8 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 
 `agent-setup` — configuring the agents themselves:
 
-- `context-hooks` — Claude Code hooks that speak once per session instead of every turn.
+- `context-hooks` — Claude Code hooks that speak once per session instead of every turn, plus a Stop hook that
+  runs the repo's quality gates.
 - `llm-setup-audit` — harden Claude Code config (permissions, sandbox, hooks, secrets).
 - `skill-optimizer` — tune skills for activation, clarity and cross-model reliability.
 

@@ -2,16 +2,17 @@
 name: context-hooks
 description:
   'Install Claude Code context-injection hooks that speak once per session instead of once per fire, so standing
-  guidance stops accumulating in the conversation. Use when hooks are re-injecting the same text every turn, when
-  token usage grows with session length, or when setting up a repo''s hooks for the first time. Requires jq at
-  runtime. Ships shell scripts, so it reaches folder-based agents only — cursor gets this guidance without the kit.'
+  guidance stops accumulating in the conversation, plus an opt-in Stop hook that runs the repo''s quality gates and
+  sends the agent back while one fails. Use when hooks are re-injecting the same text every turn, when token usage
+  grows with session length, when an agent finishes on failing checks, or when setting up a repo''s hooks for the
+  first time. Requires jq at runtime. Ships shell scripts, so it reaches folder-based agents only — cursor gets this guidance without the kit.'
 disable-model-invocation: false
 user-invocable: true
 metadata:
   type: skill
   tags: [hooks, context, tokens, claude-code, settings, setup, performance]
   agents: [claude, codex, cursor, gemini, copilot]
-  version: 0.1.0
+  version: 0.2.0
   author: Aliendreamer
 ---
 
@@ -42,14 +43,15 @@ The saving comes from two moves, and the second matters as much as the first:
   start.
 - A repo's `settings.json` carries long `additionalContext` strings inline.
 - Token usage climbs with session length for no visible reason.
+- The agent reports work as done while lint, types or tests are failing (see "The quality gate").
 
-**When NOT to use:** hooks that must act on every fire (formatters, linters, validators). This kit
-is for hooks that *say* something, not hooks that *do* something. A prettier-on-write hook must run
-every time and is unaffected by any of this.
+**When NOT to use:** the once-per-session shape is for hooks that *say* something, not hooks that *do*
+something. A prettier-on-write hook must run every time and is unaffected by any of this. The one hook
+here that does something, `quality-gate.sh`, follows its own rules below.
 
 ## Prerequisites
 
-`jq` must be on PATH. Without it every hook no-ops silently — by design, since a hook must never
+`jq` must be on PATH. Without it every context hook no-ops silently — by design, since a hook must never
 fail a turn, but it means missing `jq` shows up as guidance that simply never appears:
 
 ```sh
@@ -65,12 +67,14 @@ command -v jq || echo "install jq first — the hooks will stay silent without i
 kit/state.sh                          # shared marker helper — universal, copy unchanged
 kit/dev-flow-reminder.sh              # UserPromptSubmit hook — universal, copy unchanged
 kit/prefer-serena.sh                  # PreToolUse hook       — universal, copy unchanged
+kit/quality-gate.sh                   # Stop hook             — universal, copy unchanged
+kit/gates.txt.example                 # PROJECT-SPECIFIC — the repo's gate commands, on request
 kit/context/prefer-serena.txt         # READY TO USE — repo-neutral; delete if already always-loaded
 kit/context/dev-flow.full.txt.example # PROJECT-SPECIFIC — derived from this repo, on request
 ```
 
-The three `.sh` files contain no project-specific text. Everything a repo needs to change lives
-under `context/`.
+The `.sh` files contain no project-specific text. Everything a repo needs to change lives under
+`context/` and in `gates.txt`.
 
 ## Install
 
@@ -85,8 +89,13 @@ chmod +x .claude/claude-hooks/*.sh
 `claude-hooks`, not `hooks` — many repos gitignore `.claude/hooks`, which would make the kit vanish
 on a fresh clone. Check your own `.gitignore` before choosing a different name.
 
-Re-running this step later refreshes the three scripts. **It must never overwrite `context/`** —
-that text is the repo's, not the kit's.
+**That is for a first install only.** When `.claude/claude-hooks/` already exists, refresh the scripts and
+nothing else. `context/` and `gates.txt` are the repo's, not the kit's, and a full copy would undo edits
+and bring back a text file the repo deleted on purpose:
+
+```sh
+cp <installed-skill>/kit/*.sh <installed-skill>/kit/gates.txt.example .claude/claude-hooks/
+```
 
 ### 2. Context files
 
@@ -145,7 +154,48 @@ entries take no `matcher` field, unlike `PreToolUse`.
 append.** Adding these alongside the old ones leaves both firing, which is worse than before you
 started. Report every entry you replaced so the swap is reviewable in `git diff`.
 
+## The quality gate
+
+`quality-gate.sh` is a Stop hook. When the agent tries to finish, it runs every command in
+`.claude/claude-hooks/gates.txt` from the repo root and sends the agent back if any of them fails, with
+the end of the output. It is opt-in: **show the user the commands and get their OK before writing
+`gates.txt`**, because they will run on every turn that changes a file.
+
+```text
+# .claude/claude-hooks/gates.txt — one command per line
+pnpm nx affected -t lint typecheck test
+```
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [{ "type": "command", "timeout": 600,
+        "command": "\"${CLAUDE_PROJECT_DIR:-.}/.claude/claude-hooks/quality-gate.sh\"",
+        "statusMessage": "Running quality gates" }] }
+    ]
+  }
+}
+```
+
+- **List fast checks only**, and none that rewrite files (`prettier --check`, not `--write`). Lint, types,
+  unit tests. Production builds, coverage and end-to-end runs
+  belong in CI.
+- **Never add `async` or `asyncRewake`.** A background hook cannot stop the agent from finishing.
+- **It stops itself after 540 seconds** and reports that as a failure, because a hook that reaches Claude
+  Code's own timeout counts as a pass. Set `QUALITY_GATE_BUDGET` (seconds) to change it, and keep it below
+  `timeout`. The limit needs `timeout` or `gtimeout` from GNU coreutils; without it the user is told once.
+- **An unchanged tree that passed is not checked again**, so turns that only talk cost nothing.
+- **It never traps the agent.** If the agent was sent back and changed nothing, it may finish, and the user
+  sees which gates still fail. Expect this when it stops to ask a question during a red TDD step.
+- **To turn it off**, delete `gates.txt` or rename it.
+
+`gates.txt` is a tracked file, so an edit to it shows in review. It keeps an honest agent from forgetting;
+it is not a security boundary.
+
 ## Contract
+
+For the context hooks:
 
 - **A hook never fails a turn.** Malformed stdin, an unreadable marker directory, a missing context
   file and an absent `jq` all exit 0 with no output.
@@ -186,6 +236,13 @@ echo '{"session_id":"t2","tool_name":"Bash","tool_input":{"command":"pnpm test"}
   | .claude/claude-hooks/prefer-serena.sh                                       # silent
 ```
 
+For the gate, use a repo whose `gates.txt` has a failing command:
+
+```sh
+echo '{"session_id":"t3","stop_hook_active":false}' | .claude/claude-hooks/quality-gate.sh  # blocks
+echo '{"session_id":"t3","stop_hook_active":true}' | .claude/claude-hooks/quality-gate.sh   # lets go
+```
+
 Clear the markers between runs:
 
 ```sh
@@ -201,5 +258,5 @@ find "${TMPDIR:-/tmp}/cc-hook-state-$(id -u)" -type f -delete
   section above.
 - **Installing into `.claude/hooks`** when that path is gitignored — the kit disappears on clone.
 - **Editing the wording inside the `.sh` files.** They are universal; the text lives in `context/`.
-- **Overwriting `context/` when refreshing the scripts.** That text is the repo's.
+- **Overwriting `context/` or `gates.txt` when refreshing the scripts.** Those are the repo's.
 - **Assuming silence means working.** Without `jq` the hooks are also silent. Check it.

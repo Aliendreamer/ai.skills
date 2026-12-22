@@ -6,7 +6,7 @@ description:
 type: prompt
 tags: [dotnet, fastendpoints, efcore, keycloak, backend, auth]
 agents: [claude, codex, cursor, gemini, copilot]
-version: 0.3.0
+version: 0.4.0
 appPattern: dotnet-backend
 author: Aliendreamer
 ---
@@ -31,6 +31,49 @@ of the BFF stack, buildable on its own. Follow it top to bottom.
 
 Ask me for **exactly one value**: the **BE project name** → use as the .NET project + root namespace `<BeName>`
 (PascalCase). Derive a lowercase `<slug>` for cookie domain / hosts (`<slug>.localhost`). Then build.
+
+## Agent tooling & quality gate
+
+Set this up before writing code, so the plugins help with the build and the gate covers it.
+
+### .NET plugins (Claude Code)
+
+Microsoft publishes agent plugins for .NET in [`dotnet/skills`](https://github.com/dotnet/skills). **Show me the commands
+below and wait for my OK before running them.** Tell me that the `dotnet` plugin starts a C# language server through
+`dnx roslyn-language-server --prerelease`, whose version the pin does not cover.
+
+```bash
+claude plugin marketplace add dotnet/skills#33c0c744b09ba5c8c0f73b0ec12cbedbc8806412 --scope project  # 2026-12-18
+claude plugin install dotnet@dotnet-agent-skills --scope project             # C# language server, C# + MSBuild
+claude plugin install dotnet-aspnetcore@dotnet-agent-skills --scope project  # Web API
+claude plugin install dotnet-data@dotnet-agent-skills --scope project        # EF Core queries
+claude plugin install dotnet-test@dotnet-agent-skills --scope project        # running and writing tests
+```
+
+- This writes `extraKnownMarketplaces` and `enabledPlugins` to `.claude/settings.json`; commit it. Pinning to a commit
+  needs Claude Code 2.1.324 or later: on an older version ask me to update, don't drop the pin.
+- **Committed settings don't install anything for the next person.** Put the four `install` commands in the README's
+  setup section; each teammate runs them once.
+- Other agents: skip this step and say so in the final report. If I decline, do the same.
+
+Add this rule to the repo's agent instruction file (`CLAUDE.md`, `AGENTS.md`, …):
+
+> The conventions in this repo win over plugin skills. Endpoints are FastEndpoints classes: ignore plugin advice to use
+> minimal APIs or controllers.
+
+### Quality gate
+
+These are the fast checks. With the `setup-flow` skill, give it this list for `gates.txt`, and a Stop hook runs them
+whenever the agent tries to finish. Without it, run them yourself before every "done".
+
+```text
+dotnet build <BeName>.slnx -warnaserror
+dotnet format <BeName>.slnx --verify-no-changes
+dotnet test <BeName>.slnx --no-build
+```
+
+In an `nx-monorepo` workspace use its single command instead: `pnpm nx affected -t lint check typecheck test knip`. The
+coverage gate (`./build_test.sh`) stays in CI and in the final verification.
 
 ## Outcome (what exists when done)
 
@@ -294,6 +337,7 @@ hand-rolling compose.
 
 ## Verify before claiming done
 
+- All three gate commands pass (see "Quality gate").
 - `dotnet build <BeName>.csproj` warning-clean; `./build_test.sh` green — cover the **session service, session
   rules (usable ⇔ not purgeable), token hashing, returnTo sanitizer, PKCE/state codec, cookie resolver, claims
   transformation (roles flattened, user provisioned once, idempotent), `ClaimsPrincipal` extensions, `/me`**.
@@ -306,6 +350,6 @@ hand-rolling compose.
 
 ## Suggested build order
 
-1. (If OpenSpec) propose the spec. 2. Data + migration → session rules + session service → auth wiring
-   (`OnMessageReceived`) → claims transformation + `ClaimsPrincipal` extensions → endpoints (login/callback/logout)
+1. Agent tooling and quality gate; (if OpenSpec) propose the spec. 2. Data + migration → session rules + session
+   service → auth wiring (`OnMessageReceived`) → claims transformation + `ClaimsPrincipal` extensions → endpoints (login/callback/logout)
    → `/me` → cleanup service. 3. Harness compose + realm import. 4. Verify end-to-end incl. revocation.

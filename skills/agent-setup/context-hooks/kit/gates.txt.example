@@ -1,0 +1,6 @@
+# PROJECT-SPECIFIC. Rename to gates.txt and list this repo's fast checks, one command per line.
+# Each runs from the repo root whenever the agent tries to finish. Keep slow checks in CI.
+# No gates.txt means no gate.
+#
+# Nx workspace:   pnpm nx affected -t lint typecheck test
+# .NET solution:  dotnet build App.slnx -warnaserror
