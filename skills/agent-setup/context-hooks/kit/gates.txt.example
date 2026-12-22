@@ -3,4 +3,4 @@
 # No gates.txt means no gate.
 #
 # Nx workspace:   pnpm nx affected -t lint typecheck test
-# .NET solution:  dotnet build App.slnx -warnaserror
+# .NET solution:  dotnet build App.slnx -warnaserror -p:TreatWarningsAsErrors=true

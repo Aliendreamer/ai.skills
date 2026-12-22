@@ -5,7 +5,7 @@
 - [x] 1.1 Add `skills/agent-setup/context-hooks/kit/quality-gate.sh` and `gates.txt.example`, writing a scratch-repo
   test script first. Verify: the tests cover every scenario of the first five `quality-gate` requirements, including no
   `jq`, a command over the time limit, and output containing `No such file`; `bash -n` and `shellcheck` pass
-- [ ] 1.2 Try it in a real Claude Code session in a scratch repo with a failing gate. Verify: the agent is sent back,
+- [x] 1.2 Try it in a real Claude Code session in a scratch repo with a failing gate. Verify: the agent is sent back,
   and an unchanged second stop goes through with the message
 - [x] 1.3 Document it in `context-hooks/SKILL.md` (what ships, wiring, opting out, testing) and bump its version.
   Verify: the documented commands run as written
@@ -17,10 +17,10 @@
 
 ## 3. dotnet-webapi
 
-- [ ] 3.1 Add the agent-tooling section (pinned marketplace, four plugins, language server disclosure, teammate command,
+- [x] 3.1 Add the agent-tooling section (pinned marketplace, four plugins, language server disclosure, teammate command,
   other agents), the FastEndpoints precedence rule and the gate commands; bump the version. Verify: in a scratch repo
   the marketplace adds at the pin and all four plugins install at project scope
-- [ ] 3.2 Run the three gate commands on a minimal `.slnx` with a test project. Verify: they pass when clean, and each
+- [x] 3.2 Run the three gate commands on a minimal `.slnx` with a test project. Verify: they pass when clean, and each
   fails on a matching defect
 
 ## 4. fe-ssr-tanstack and nx-monorepo

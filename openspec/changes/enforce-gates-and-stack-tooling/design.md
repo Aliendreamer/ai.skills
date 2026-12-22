@@ -72,12 +72,15 @@ repository there is no fingerprint: the gates run each time, and `stop_hook_acti
 
 | Repo | `gates.txt` |
 | --- | --- |
-| `dotnet-webapi` alone | `dotnet build <BeName>.slnx -warnaserror`; `dotnet format <BeName>.slnx --verify-no-changes`; `dotnet test <BeName>.slnx --no-build` |
+| `dotnet-webapi` alone | `dotnet build <BeName>.slnx -warnaserror -p:TreatWarningsAsErrors=true`; `dotnet format <BeName>.slnx --verify-no-changes`; `dotnet test <BeName>.slnx --no-build` |
 | `fe-ssr-tanstack` alone | `pnpm typecheck`; `pnpm lint`; `pnpm check`; `pnpm test`; `pnpm knip` |
 | `nx-monorepo` | `pnpm nx affected -t lint check typecheck test knip` |
 
 In a workspace, `check`, `typecheck` and `knip` run as the frontend's own targets, which Nx infers from the app's
 scripts. The skeleton's `nx.json` caches them, as it does `lint` and `test`.
+
+The .NET build needs both flags. `-warnaserror` alone fails only the first build: the compiler still writes its output,
+and the next incremental build passes. `TreatWarningsAsErrors` makes the compiler itself fail each time.
 
 ### 6. Four .NET plugins
 

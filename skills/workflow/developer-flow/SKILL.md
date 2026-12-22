@@ -126,7 +126,7 @@ Map those to the usual gate categories and run the ones that apply to what you c
 
 | Gate | Look for |
 | ---- | -------- |
-| Build / compile | `build`, `tsc --noEmit`, `dotnet build -warnaserror`, `cargo build`, `go build` |
+| Build / compile | `build`, `tsc --noEmit`, `dotnet build -warnaserror -p:TreatWarningsAsErrors=true`, `cargo build`, `go build` |
 | Format | `prettier --check`, `dotnet format --verify-no-changes`, `ruff format --check`, `gofmt` |
 | Lint / static analysis | `eslint`, `ruff`, `clippy`, `golangci-lint`, analyzers |
 | Tests | `vitest`/`jest`, `pytest`, `dotnet test`, `cargo test`, `go test` |

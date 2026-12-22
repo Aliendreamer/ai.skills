@@ -67,10 +67,13 @@ These are the fast checks. With the `setup-flow` skill, give it this list for `g
 whenever the agent tries to finish. Without it, run them yourself before every "done".
 
 ```text
-dotnet build <BeName>.slnx -warnaserror
+dotnet build <BeName>.slnx -warnaserror -p:TreatWarningsAsErrors=true
 dotnet format <BeName>.slnx --verify-no-changes
 dotnet test <BeName>.slnx --no-build
 ```
+
+Keep both build flags. With `-warnaserror` alone only the first build fails: the compiler still writes its output, so
+the next build skips it and passes with the warning in place.
 
 In an `nx-monorepo` workspace use its single command instead: `pnpm nx affected -t lint check typecheck test knip`. The
 coverage gate (`./build_test.sh`) stays in CI and in the final verification.
