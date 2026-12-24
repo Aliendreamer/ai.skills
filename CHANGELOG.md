@@ -1,3 +1,13 @@
+## 1.4.0 (2026-12-24)
+
+### 🩹 Fixes
+
+- **skills:** pin postgres-check's search_path and report write grants on views ([239dc31](https://github.com/Aliendreamer/ai.skills/commit/239dc31))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 1.3.0 (2026-12-24)
 
 ### 🚀 Features
