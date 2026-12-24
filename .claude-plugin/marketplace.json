@@ -211,11 +211,15 @@
       "license": "MIT",
       "keywords": [
         "audit",
+        "database",
         "documentation",
         "dotnet",
         "graphql",
         "linting",
         "markdown",
+        "migrations",
+        "performance",
+        "postgres",
         "quality",
         "schema",
         "security",
@@ -227,6 +231,7 @@
       "skills": [
         "./skills/quality/graphql-audit",
         "./skills/quality/md-files-audit",
+        "./skills/quality/postgres-rules",
         "./skills/quality/web-security-audit"
       ]
     },

@@ -24,7 +24,7 @@ The repo is a Claude Code plugin marketplace named `ai-skills`, with one plugin 
 | `workflow` | build cycle, git hygiene, conventional commits, Azure DevOps time logs |
 | `frontend` | TV D-pad focus audits, TV compatibility, semantic HTML, `useEffect` guard |
 | `dependencies` | exact version pins, circular imports, monorepo hygiene |
-| `quality` | web security, deprecated GraphQL usage, markdown quality |
+| `quality` | web security, Postgres rules, deprecated GraphQL usage, markdown quality |
 | `agent-setup` | Claude Code hardening, context hooks, skill tuning |
 | `puzzles` | Advent of Code: set up a year in any language, solve a day teaching-first |
 
@@ -183,6 +183,7 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 
 - `graphql-audit` — flag `@deprecated` fields/args used in `.graphql` operations.
 - `md-files-audit` — markdown formatting and markdownlint-cli2 setup.
+- `postgres-rules` — 15 production rules for migrations, queries, roles and backups, plus a read-only database report.
 - `web-security-audit` — app-security regression checks (auth, cookies, CORS, OIDC, secrets).
 
 `agent-setup` — configuring the agents themselves:

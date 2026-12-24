@@ -632,6 +632,29 @@
       "path": "prompts/nx-monorepo"
     },
     {
+      "id": "postgres-rules",
+      "type": "skill",
+      "description": "Use when writing or reviewing Postgres migrations, queries, roles, timeouts, pooling or backups, before giving an AI agent database access, or when a query suddenly turns slow. Fifteen production rules with the exceptions that matter, a repo review, and postgres-check.sql, a read-only report the user runs so the agent never needs a connection string. Trigger terms - postgres, postgresql, migration, ALTER TABLE, CREATE INDEX CONCURRENTLY, lock_timeout, statement_timeout, idle in transaction, PgBouncer, max_connections, pg_stat_statements, EXPLAIN ANALYZE, autovacuum, VACUUM FULL, read-only role, masked views, restore drill.",
+      "tags": [
+        "postgres",
+        "database",
+        "migrations",
+        "security",
+        "performance",
+        "quality"
+      ],
+      "agents": [
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot"
+      ],
+      "version": "0.1.0",
+      "category": "quality",
+      "path": "skills/quality/postgres-rules"
+    },
+    {
       "id": "scaffold-tv-screen",
       "type": "skill",
       "description": "Scaffold a new TV screen with proper focus management, D-pad navigation, Magic Remote awareness, and RSC/client split. Use when the user wants to create a new screen or page for the TV app.",
