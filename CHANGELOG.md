@@ -1,3 +1,13 @@
+## 1.3.0 (2026-12-24)
+
+### 🚀 Features
+
+- **skills:** add postgres-rules, 15 production rules and a read-only database report ([550064a](https://github.com/Aliendreamer/ai.skills/commit/550064a))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 1.2.0 (2026-12-22)
 
 ### 🚀 Features
