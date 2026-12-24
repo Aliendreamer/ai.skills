@@ -39,6 +39,8 @@ tested on Postgres 15, 18 and 19 or read in upstream docs.
 - **The check is one `SELECT` in a `READ ONLY` transaction.** It works in any SQL client and in `psql -f`. It does not
   set `statement_timeout` itself: that would hide the server's value, which it has to report.
 - **It reads catalogs only.** Nothing in it takes a lock that blocks application queries.
+- **It pins `search_path` to `pg_catalog`.** It is often run as a superuser, and a function planted in `public` would
+  otherwise run with those rights.
 - **Roles are judged by grants, not by name.** A role that can read and not write is treated as a reporting or AI role
   for rules 5 and 13. For others the row is `INFO`, and the agent asks the user what the role is for.
 - **Grants through membership count,** including roles that need `SET ROLE`, because the role can still use them.

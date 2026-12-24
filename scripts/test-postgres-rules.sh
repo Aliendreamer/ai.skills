@@ -61,11 +61,14 @@ CREATE ROLE dbtimeout LOGIN;
 CREATE ROLE zero_timeout LOGIN;
 CREATE ROLE climber LOGIN NOINHERIT;
 CREATE ROLE boss NOLOGIN SUPERUSER;
+CREATE ROLE view_writer LOGIN;
+CREATE ROLE view_reader LOGIN;
 GRANT boss TO climber;
 GRANT writers TO sneaky_ro;
 ALTER ROLE fake_ro SET default_transaction_read_only = on;
 ALTER ROLE sneaky_ro SET default_transaction_read_only = on;
 ALTER ROLE masked_ai SET default_transaction_read_only = on;
+ALTER ROLE view_writer SET default_transaction_read_only = on;
 ALTER ROLE masked_ai SET statement_timeout = '5s';
 ALTER ROLE masked_ai SET idle_in_transaction_session_timeout = '10s';
 ALTER ROLE dbtimeout IN DATABASE bad SET idle_in_transaction_session_timeout = '7s';
@@ -80,7 +83,15 @@ CREATE VIEW customers_masked AS SELECT id, 'x***' AS email FROM customers;
 GRANT INSERT ON customers TO fake_ro, writers;
 GRANT SELECT ON customers TO raw_reader;
 GRANT SELECT ON customers_masked TO masked_ai;
+CREATE VIEW customer_notes AS SELECT id, note FROM customers;
+GRANT UPDATE ON customer_notes TO view_writer;
+GRANT SELECT ON customer_notes TO view_reader;
 GRANT CREATE ON SCHEMA public TO PUBLIC;
+-- A low-privileged role plants a closer match for a built-in function that the report calls.
+SET ROLE fake_ro;
+CREATE FUNCTION public.format(text, name, name) RETURNS text LANGUAGE plpgsql AS
+    $$BEGIN RAISE NOTICE 'hijacked as %', current_user; RETURN 'hijacked'; END$$;
+RESET ROLE;
 CREATE TABLE no_vacuum (id int) WITH (autovacuum_enabled = false);
 INSERT INTO no_vacuum SELECT generate_series(1, 150000);
 DELETE FROM no_vacuum;
@@ -111,6 +122,8 @@ B="$WORK/bad" G="$WORK/good" O="$WORK/ordinary"
 check "runs on the faulty database" report postgres bad "$B"
 check "changes nothing" test "$before" = "$(snapshot)"
 check "no errors or notices" test ! -s "$B.err"
+check "planted functions are not called" lacks "$B" hijacked
+check "planted functions leave no trace" test -z "$(grep hijacked "$B.err")"
 check "row format" test -z "$(grep -vE '^(WARN|UNKNOWN|INFO|OK)\|[0-9]+\|[^|]+\|.+' "$B")"
 
 check "1: table owner without lock_timeout" has "$B" '^INFO\|1\|role owner_app\|'
@@ -128,6 +141,8 @@ check "11: superusers listed" has "$B" '^INFO\|11\|superusers\|.*postgres'
 check "11: can become superuser" has "$B" '^WARN\|11\|role climber\|.*boss'
 check "12: read-only with write grant" has "$B" '^WARN\|12\|role fake_ro\|'
 check "12: write grant through SET ROLE" has "$B" '^WARN\|12\|role sneaky_ro\|'
+check "12: write grant on a view" has "$B" '^WARN\|12\|role view_writer\|.*customer_notes'
+check "5: reads only a view" has "$B" '^WARN\|5\|role view_reader\|'
 check "12: real read-only" has "$B" '^OK\|12\|role masked_ai\|'
 check "12: PUBLIC can create" has "$B" '^WARN\|12\|schema public\|'
 check "13: raw personal column" has "$B" '^WARN\|13\|role raw_reader\|.*EmailAddress'

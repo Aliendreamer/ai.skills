@@ -44,6 +44,11 @@ connection string or password.
 - **WHEN** the user runs the file with `psql`
 - **THEN** it prints one result table and changes nothing in the database
 
+#### Scenario: Another role planted a function
+
+- **WHEN** a role has created a function in `public` that matches a built-in function the check calls
+- **THEN** the check calls only the built-in function
+
 #### Scenario: Agent finds a connection string
 
 - **WHEN** the repo or environment holds a connection string
@@ -72,6 +77,11 @@ SHALL cover rules 1, 2, 4, 5, 6, 7, 11, 12, 13, 14 and 15 as far as SQL can show
 
 - **WHEN** a role has `default_transaction_read_only = on` and write grants, its own or through another role
 - **THEN** the check warns under rule 12
+
+#### Scenario: Read-only role that can write through a view
+
+- **WHEN** a role has `default_transaction_read_only = on` and a write grant on an updatable view
+- **THEN** the check warns under rule 12 and names the view
 
 #### Scenario: Read-only role that sees personal data
 

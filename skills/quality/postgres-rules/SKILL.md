@@ -13,7 +13,7 @@ metadata:
   type: skill
   tags: [postgres, database, migrations, security, performance, quality]
   agents: [claude, codex, cursor, gemini, copilot]
-  version: 0.1.0
+  version: 0.1.1
   author: Aliendreamer
 ---
 
@@ -208,7 +208,8 @@ Keep its credentials out of the repo and out of the prompt.
 ### 12. `default_transaction_read_only` doesn't stop writes
 
 It is only a default: `SET default_transaction_read_only = off` and the role writes again. **Only missing grants stop
-it.** Check for grants that come from another role or from `PUBLIC`, and for `SECURITY DEFINER` functions, which run
+it.** Check for grants that come from another role or from `PUBLIC`, for write grants on views, which can change the
+table beneath, and for `SECURITY DEFINER` functions, which run
 with their owner's rights and can be called by everyone by default.
 
 ### 13. Masked views for AI agents, never the raw tables

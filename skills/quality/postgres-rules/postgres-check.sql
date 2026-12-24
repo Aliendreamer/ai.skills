@@ -9,6 +9,8 @@
 -- Postgres 15 to 19.
 
 BEGIN TRANSACTION READ ONLY;
+-- Built-in functions only. Otherwise another role could plant a function in public that runs with your rights.
+SET LOCAL search_path = pg_catalog;
 
 WITH
 db AS (
@@ -28,27 +30,32 @@ member AS (
 via AS (
     SELECT DISTINCT via_oid AS oid FROM member
 ),
--- Tables only, not views: a view is how a role gets masked data.
-tbl AS (
+rel AS (
     SELECT c.oid, n.nspname, c.relname, format('%I.%I', n.nspname, c.relname) AS name,
            c.relkind, c.relowner, c.reltuples, c.reloptions
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relkind IN ('r', 'p', 'f', 'm')
+    WHERE c.relkind IN ('r', 'p', 'f', 'm', 'v')
       AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
       AND NOT EXISTS (
           SELECT FROM pg_depend d
           WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e'
       )
 ),
+-- Tables only, not views: a view is how a role gets masked data.
+tbl AS (
+    SELECT * FROM rel WHERE relkind <> 'v'
+),
+-- Includes views: writing to one can change the table beneath it.
 via_access AS MATERIALIZED (
     SELECT v.oid,
-           (SELECT t.name FROM tbl t
-            WHERE t.relkind <> 'm'
+           (SELECT t.name FROM rel t
+            WHERE (t.relkind IN ('r', 'p', 'f')
+                   OR (t.relkind = 'v' AND pg_relation_is_updatable(t.oid, true) <> 0))
               AND (has_table_privilege(v.oid, t.oid, 'INSERT, UPDATE, DELETE, TRUNCATE')
                    OR has_any_column_privilege(v.oid, t.oid, 'INSERT, UPDATE'))
             LIMIT 1) AS writes,
-           EXISTS (SELECT FROM tbl t WHERE has_any_column_privilege(v.oid, t.oid, 'SELECT')) AS reads
+           EXISTS (SELECT FROM rel t WHERE has_any_column_privilege(v.oid, t.oid, 'SELECT')) AS reads
     FROM via v
 ),
 access AS MATERIALIZED (
@@ -213,7 +220,7 @@ result (status, rule, item, finding) AS (
     -- 12. Read-only in name only
     UNION ALL
     SELECT CASE WHEN ac.writes IS NULL THEN 'OK' ELSE 'WARN' END, 12, 'role ' || a.rolname,
-           CASE WHEN ac.writes IS NULL THEN 'Read-only by default, and has no write grants on tables.'
+           CASE WHEN ac.writes IS NULL THEN 'Read-only by default, and has no write grants on tables or views.'
                 ELSE 'Read-only by default, but it can turn that off, and it has write grants, for example on ' || ac.writes || '. Revoke them.' END
     FROM effective e
     JOIN app_role a ON a.oid = e.role_oid
