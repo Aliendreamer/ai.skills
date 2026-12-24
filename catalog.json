@@ -469,7 +469,7 @@
         "gemini",
         "copilot"
       ],
-      "version": "0.1.0",
+      "version": "0.2.0",
       "appPattern": "fastify-backend",
       "path": "prompts/fastify-webapi"
     },

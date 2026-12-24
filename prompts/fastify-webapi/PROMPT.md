@@ -7,7 +7,7 @@ description:
 type: prompt
 tags: [fastify, nodejs, typescript, postgres, keycloak, backend, auth]
 agents: [claude, codex, cursor, gemini, copilot]
-version: 0.1.0
+version: 0.2.0
 appPattern: fastify-backend
 author: Aliendreamer
 ---
@@ -268,6 +268,8 @@ const schema = Type.Object({
   PORT: Type.Integer({ default: 8080 }),
   LOG_LEVEL: Type.String({ default: "info" }),
   DATABASE_URL: Type.String({ minLength: 1 }),
+  /** A direct connection for migrations. Needed when DATABASE_URL goes through a pooler such as PgBouncer. */
+  MIGRATION_DATABASE_URL: Type.Optional(Type.String({ minLength: 1 })),
   /** The realm URL exactly as the browser sees it: it must equal the `iss` claim. */
   KEYCLOAK_ISSUER: Type.String({ minLength: 1 }),
   KEYCLOAK_CLIENT_ID: Type.String({ minLength: 1 }),
@@ -380,7 +382,7 @@ import { postgresData } from "./data/index.ts";
 import { migrate } from "./data/migrate.ts";
 
 const config = loadConfig();
-const applied = await migrate(config.DATABASE_URL);
+const applied = await migrate(config.MIGRATION_DATABASE_URL ?? config.DATABASE_URL);
 const app = await buildApp(config, {
   data: fp(async (instance) => {
     await instance.register(postgresData, { connectionString: config.DATABASE_URL });
@@ -1008,6 +1010,7 @@ export function sanitizeReturnTo(value: string | undefined): string {
 | `SESSION_COOKIE_NAME` | `<slug>_sid` | `__Host-<slug>_sid` |
 | `PKCE_COOKIE_NAME` | `<slug>_pkce` | `__Host-<slug>_pkce` |
 | `DATABASE_URL`, `SESSION_SECRET`, `KEYCLOAK_CLIENT_SECRET` | dev values | from the secret store |
+| `MIGRATION_DATABASE_URL` | not set | only behind a pooler: the direct address, from the secret store |
 
 To run it as a public API without a frontend host, use the API's own origin for `APP_BASE_URL` and the redirect URI, and
 list the browser's origin in `CORS_ORIGINS`.
@@ -1097,6 +1100,9 @@ and the running stack.
 12. **`under-pressure` needs `healthCheckInterval`.** Without it, one failed check at startup answers `503` until a
     restart.
 13. **Session cookies are not JWTs.** To end a session early, delete its row; the next request gets `401`.
+14. **Migrations need a direct database connection.** The advisory lock belongs to a session, and PgBouncer's transaction
+    pooling doesn't keep one. Through it, two replicas migrate at the same time, one crashes, and the lock can stay
+    held. Behind a pooler, set `MIGRATION_DATABASE_URL` to Postgres itself.
 
 ## Infrastructure to run it
 
