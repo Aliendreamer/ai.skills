@@ -5,12 +5,15 @@ import { SKILL_CATEGORIES } from '@ai-skills/catalog';
 import { listCommand, searchCommand, infoCommand } from './commands/browse.js';
 import { addCommand } from './commands/add.js';
 
+/** Replaced by the build with the version from package.json. */
+declare const __CLI_VERSION__: string;
+
 const program = new Command();
 
 program
   .name('ai-skills')
   .description('Install AI agent skills and prompts from the ai.skills store')
-  .version('0.0.0')
+  .version(__CLI_VERSION__)
   .option('--repo <owner/repo>', 'store repository (default Aliendreamer/ai.skills)')
   .option('--ref <ref>', 'store git ref (default main)');
 

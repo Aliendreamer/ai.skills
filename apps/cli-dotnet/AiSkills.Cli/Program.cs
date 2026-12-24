@@ -7,6 +7,7 @@ var app = new CommandApp<AddCommand>();
 app.Configure(config =>
 {
     config.SetApplicationName("ai-skills");
+    config.SetApplicationVersion(typeof(AddCommand).Assembly.GetName().Version!.ToString(3));
     config.AddCommand<ListCommand>("list").WithDescription("List items in the store");
     config.AddCommand<SearchCommand>("search").WithDescription("Search items by id, description, or tag");
     config.AddCommand<InfoCommand>("info").WithDescription("Show details for one item");
