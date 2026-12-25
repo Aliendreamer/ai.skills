@@ -1,3 +1,16 @@
+## 1.4.1 (2026-12-25)
+
+### 🩹 Fixes
+
+- **cli:** print the real version for --version in both CLIs ([fbb748c](https://github.com/Aliendreamer/ai.skills/commit/fbb748c))
+- **prompts:** let fastify-webapi migrate over a direct connection behind a pooler ([408dd55](https://github.com/Aliendreamer/ai.skills/commit/408dd55))
+- **skills:** keep hook markers in a directory only the user can write ([e1206e0](https://github.com/Aliendreamer/ai.skills/commit/e1206e0))
+- **skills:** move setup-flow's store pin to the private hook markers ([1c2e651](https://github.com/Aliendreamer/ai.skills/commit/1c2e651))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 1.4.0 (2026-12-24)
 
 ### 🩹 Fixes
