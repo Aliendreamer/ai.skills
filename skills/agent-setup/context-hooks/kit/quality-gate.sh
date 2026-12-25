@@ -38,8 +38,9 @@ sent_back=false
 [[ $input =~ \"stop_hook_active\"[[:space:]]*:[[:space:]]*true ]] && sent_back=true
 
 session=$(hook_session_id "$input" 2>/dev/null)
-state=$(hook_state_dir)
-mkdir -p "$state" 2>/dev/null
+# Without a directory that can be trusted nothing is remembered: under /dev/null every lookup
+# misses and every write fails, so the gates always run.
+if hook_state_ready; then state=$(hook_state_dir); else state=/dev/null; fi
 
 # hash_untracked — one hash per untracked file. One path git cannot hash makes the batch
 # stop early, so then go one by one. Fails when a path's content cannot be known.

@@ -12,7 +12,7 @@ metadata:
   type: skill
   tags: [hooks, context, tokens, claude-code, settings, setup, performance]
   agents: [claude, codex, cursor, gemini, copilot]
-  version: 0.2.0
+  version: 0.2.1
   author: Aliendreamer
 ---
 
@@ -203,6 +203,9 @@ For the context hooks:
   `git status` and vanish with the machine's temp sweep. Markers older than 7 days are pruned
   opportunistically, and only on the path that claims a marker — the already-spoken path does no
   filesystem scanning.
+- **The marker directory is private to the user** (mode 700). On a shared `/tmp` someone else can create it
+  first, so one that is a symlink or belongs to another user is not used: the context hooks stay silent, and
+  the quality gate remembers nothing and runs every time.
 - **Session ids are sanitised before becoming paths.** Hook input is machine-generated but it
   becomes a filename, so it is filtered rather than trusted.
 - **`prefer-serena.sh` filters its `Bash` arm** to command lines that actually run

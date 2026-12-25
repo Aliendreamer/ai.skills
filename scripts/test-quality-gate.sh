@@ -168,5 +168,39 @@ check 'an unwritable state directory still blocks' blocked
 stop true
 check 'and still lets the agent go the second time' released
 
+# --- the state directory --------------------------------------------------------------------
+# /tmp is shared, so someone else can create the directory first. A symlink stands in for that here:
+# a directory owned by another user would need root to set up.
+state_dir() { printf '%s/cc-hook-state-%s' "$TMPDIR" "$(id -u)"; }
+hijack() { mkdir "$TMPDIR/theirs"; ln -s "$TMPDIR/theirs" "$(state_dir)"; }
+untouched() { [ -z "$(ls -A "$TMPDIR/theirs")" ]; }
+private() { [ -n "$(find "$(state_dir)" -maxdepth 0 -perm 700)" ]; }
+remind() {
+    OUT=$(printf '{"session_id":"s1"}' | "$REPO/.claude/claude-hooks/dev-flow-reminder.sh" 2> "$WORK/err")
+    CODE=$?
+    ERR=$(cat "$WORK/err")
+}
+
+new_repo; gates 'echo x >> ran.log'; commit; stop
+check 'the state directory is private' private
+new_repo; gates 'echo x >> ran.log'; commit; mkdir -m 755 "$(state_dir)"; stop
+check 'an older, readable state directory is made private' private
+
+new_repo; gates 'echo x >> ran.log'; commit; hijack; stop; stop
+check 'a pass recorded in a hijacked state directory is not trusted' ran 2
+check 'nothing is written through a hijacked state directory' untouched
+new_repo; gates 'exit 1'; commit; hijack; stop
+check 'a hijacked state directory still blocks' blocked
+stop true
+check 'and lets the agent go the second time' released
+
+new_repo; printf 'flow\n' > "$REPO/.claude/claude-hooks/context/dev-flow.full.txt"; remind
+check 'the reminder speaks once' says flow
+remind
+check 'and then stays silent' silent
+new_repo; printf 'flow\n' > "$REPO/.claude/claude-hooks/context/dev-flow.full.txt"; hijack; remind
+check 'the reminder stays silent on a hijacked state directory' silent
+check 'and writes nothing through it' untouched
+
 printf '\n%s failure(s)\n' "$failures"
 [ "$failures" -eq 0 ]
