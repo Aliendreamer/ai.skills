@@ -1,5 +1,10 @@
 # owasp-test
 
+## Purpose
+
+Defines how the OWASP test skill tests a running app against OWASP's current lists, what its scripts may and may not do
+to a target, how results are reported, and how `web-security-audit` leads into it.
+
 ## ADDED Requirements
 
 ### Requirement: The user chooses lists and target
@@ -45,6 +50,11 @@ the item describes. `PARTIAL` SHALL name what was not tested. `FAIL` SHALL inclu
 - **WHEN** the only check that ran covers a small part of an item and finds nothing
 - **THEN** the item is `PARTIAL`, not `PASS`
 
+#### Scenario: The requests did not work
+
+- **WHEN** the target rejects or fails a check's own requests, or the chat does not reply
+- **THEN** that check is `PARTIAL` or `NOT COVERED`, never `PASS`
+
 #### Scenario: Docker is missing
 
 - **WHEN** ZAP can't run
@@ -73,7 +83,7 @@ NOT delay the results of the other checks.
 #### Scenario: ZAP reaches its time limit
 
 - **WHEN** the scan is cut short
-- **THEN** its findings are reported, and what it did not finish is `NOT COVERED`
+- **THEN** its findings are reported, and the scan is marked `PARTIAL`
 
 ### Requirement: The target is mapped and confirmed
 
@@ -87,9 +97,9 @@ user confirm them before sending a request to the target.
 
 ### Requirement: Scripts stay on the target
 
-Scripts SHALL send test requests only to the confirmed target hosts. For each host that is not a loopback address they SHALL refuse
-to run unless that host is confirmed by a flag, which the skill passes only after the user says they are allowed to
-test it.
+Scripts SHALL send test requests only to the confirmed target hosts. For each host that is not a loopback
+address they SHALL refuse to run unless that host is confirmed by a flag, which the skill passes only after the user
+says they are allowed to test it.
 
 #### Scenario: Remote host without confirmation
 
@@ -103,7 +113,8 @@ test it.
 
 ### Requirement: Scripts limit harm
 
-Scripts SHALL print the planned number of requests before sending, stop at their request cap, change only records they
+The bundled checks SHALL be able to print the planned number of requests without sending any, and the skill SHALL run
+that before testing. Scripts SHALL stop at their request cap, change only records they
 created, and send no `DELETE` and no overload traffic. Before ZAP starts, the skill SHALL tell the user that it may
 change or delete data the test user can reach, and SHALL wait for a yes.
 
@@ -114,13 +125,18 @@ change or delete data the test user can reach, and SHALL wait for a yes.
 
 #### Scenario: Plan shown
 
-- **WHEN** a script starts
-- **THEN** the planned number of requests is printed before the first one is sent
+- **WHEN** the bundled checks are started with `--plan`
+- **THEN** the planned number of requests is printed and none is sent
 
 ### Requirement: Credentials stay hidden
 
 Scripts SHALL read test credentials from a file outside the repo. The skill SHALL NOT open that file, and no script
 output or report SHALL contain a password, token or session cookie.
+
+#### Scenario: A sensitive file or field is exposed
+
+- **WHEN** a check finds an exposed file or a sensitive field
+- **THEN** the report names it without its contents or value
 
 #### Scenario: Failure evidence includes a request
 
