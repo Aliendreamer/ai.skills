@@ -1,3 +1,13 @@
+## 1.5.0 (2026-12-25)
+
+### 🚀 Features
+
+- **skills:** add owasp-test and lead web-security-audit into it ([6e4837b](https://github.com/Aliendreamer/ai.skills/commit/6e4837b))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 1.4.1 (2026-12-25)
 
 ### 🩹 Fixes
