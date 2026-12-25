@@ -1,3 +1,13 @@
+## 1.5.1 (2026-12-25)
+
+### 🩹 Fixes
+
+- **skills:** stop owasp-test reporting false passes and leaking secrets ([2d63ee5](https://github.com/Aliendreamer/ai.skills/commit/2d63ee5))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 1.5.0 (2026-12-25)
 
 ### 🚀 Features
