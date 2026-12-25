@@ -207,6 +207,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def route(self, path, query, body, cookies, user):
         app, broken, method = self.server, self.server.broken, self.command
+        if app.options.get("reject") and path not in ("/login", "/api/me"):
+            return self.answer(app.options["reject"], {"error": "no"})
         if path == "/":
             links = '<a href="/greet?name=you">hi</a> <a href="/api/search?q=lamp">lamp</a> <a href="/logout">out</a>'
             return self.page(f"Welcome {links}")
@@ -283,6 +285,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def login(self, sent):
         app, name = self.server, sent["email"]
+        if app.options.get("reject_login"):
+            return self.answer(500, {"error": "down"})
         if app.wrong_logins >= 5 and not app.broken:
             return self.answer(429, {"error": "too many tries"})
         if USERS.get(name) != sent["password"]:
@@ -576,7 +580,7 @@ class AppChecks(WithApp):
                     self.assertEqual(fixed[name].result, "PARTIAL", fixed[name])
                     continue
                 self.assertEqual(broken[name].result, "FAIL", broken[name])
-                self.assertEqual(fixed[name].result, "PASS", fixed[name])
+                self.assertEqual(fixed[name].result, "PARTIAL" if name == "ssrf" else "PASS", fixed[name])
 
     def test_evidence_hides_secrets(self):
         broken = self.audit(self.app(True))
@@ -621,6 +625,49 @@ class AppChecks(WithApp):
         total = sum(n for _, n in checks.plan(checks.select(("web", "api"))))
         self.assertGreater(total, 0)
         self.assertEqual(app.log, [])
+
+
+class NoFalsePass(WithApp):
+    """A check whose own requests did not work must never say PASS."""
+
+    LOGIN_ONLY = {"cookies", "data-exposure", "user-enumeration", "login-limits"}  # these use what still works
+
+    def test_rejected_requests_never_pass(self):
+        for status in (400, 500):
+            results = self.audit(self.app(False, reject=status), groups=("web", "api", "chat"))
+            for name, result in results.items():
+                if name not in self.LOGIN_ONLY:
+                    with self.subTest(status=status, check=name):
+                        self.assertNotEqual(result.result, "PASS", result)
+
+    def test_failing_login_endpoint_is_not_a_limit(self):
+        import checks
+
+        app = self.app(False)
+        ctx = self.context(app)
+        ctx.client.ensure("b")
+        app.options["reject_login"] = True
+        for name in ("login-limits", "user-enumeration"):
+            with self.subTest(name):
+                self.assertEqual(checks.REGISTRY[name].func(ctx).result, "NOT COVERED")
+
+    def test_exposed_file_contents_stay_out_of_the_report(self):
+        results = self.audit(self.app(True), only=["exposed-files", "data-exposure"])
+        for result in results.values():
+            text = str(result)
+            self.assertEqual(result.result, "FAIL", text)
+            self.assertNotIn("hunter2", text)
+            self.assertNotIn("x1y2z3", text)
+
+    def test_secret_cut_by_truncation_is_masked(self):
+        import client
+
+        sender = self.make_client(self.app())
+        secret = "S3cretTokenValue-0123456789"
+        sender.secrets.add(secret)
+        response = client.Response("GET", "u", None, 200, {}, "x" * 150 + secret)
+        response.mask = sender.mask
+        self.assertNotIn(secret[:8], str(response))
 
 
 # --- AI chat checks --------------------------------------------------------------------------------------------------
@@ -725,6 +772,21 @@ class Zap(WithApp):
         self.assertEqual(jobs["activeScan"]["parameters"]["user"], "a")
         self.assertIn("openapi", jobs)
         self.assertEqual(jobs["report"]["parameters"]["template"], "traditional-json")
+
+    def test_scope_stops_at_the_port_and_host(self):
+        app = self.app()
+        include = self.plan(app)["env"]["contexts"][0]["includePaths"][0]
+        for url in (app.url, app.url + "/", app.url + "/a?b=1"):
+            self.assertTrue(re.fullmatch(include, url), url)
+        for url in (app.url + "9", app.url + ".evil.test", app.url + "@evil.test/"):
+            self.assertFalse(re.fullmatch(include, url), url)
+
+    def test_form_login_is_sent_to_zap_as_a_form(self):
+        app = self.app()
+        login = {"method": "POST", "path": "/login", "format": "form", "body": {"email": "{user}", "pw": "{password}"}}
+        auth = self.plan(app, login=login)["env"]["contexts"][0]["authentication"]
+        self.assertEqual(auth["method"], "form")
+        self.assertEqual(auth["parameters"]["loginRequestBody"], "email={%username%}&pw={%password%}")
 
     def test_plan_is_valid_json_without_credentials_in_cleartext_keys(self):
         plan = self.plan(self.app())

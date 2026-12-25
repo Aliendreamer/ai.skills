@@ -38,7 +38,8 @@ def build_plan(target, credentials, minutes, report_name="report.json"):
     context = {
         "name": "target",
         "urls": bases,
-        "includePaths": [re.escape(b) + ".*" for b in bases],
+        # The boundary keeps port 80 from matching 8080, and host.test from matching host.test.evil.
+        "includePaths": [re.escape(b) + r"(?:[/?#].*)?" for b in bases],
         "excludePaths": [],
         "sessionManagement": {"method": "cookie"},
     }
@@ -50,9 +51,16 @@ def build_plan(target, credentials, minutes, report_name="report.json"):
     authenticated = "user" in user and "password" in user and target.get("login")
     if authenticated:
         login = target["login"]
-        body = json.dumps(login.get("body", {})).replace("{user}", "{%username%}").replace("{password}", "{%password%}")
+        fields = login.get("body", {})
+        form = login.get("format") == "form"
+        if form:
+            body = "&".join(f"{urllib.parse.quote_plus(str(k))}={urllib.parse.quote_plus(str(v), safe='{}')}"
+                            for k, v in fields.items())
+        else:
+            body = json.dumps(fields)
+        body = body.replace("{user}", "{%username%}").replace("{password}", "{%password%}")
         context["authentication"] = {
-            "method": "json",
+            "method": "form" if form else "json",
             "parameters": {"loginRequestUrl": base + login["path"], "loginRequestBody": body},
             "verification": {
                 "method": "poll",

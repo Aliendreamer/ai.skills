@@ -111,6 +111,8 @@ def dig(data, path):
 
 
 class Response:
+    mask = staticmethod(lambda text: text)  # the client that received it sets its own
+
     def __init__(self, method, url, user, status, headers, text):
         self.method, self.url, self.user = method, url, user
         self.status, self.headers, self.text = status, headers, text
@@ -130,10 +132,17 @@ class Response:
         except ValueError:
             return None
 
-    def __str__(self):
+    def head(self):
         who = f"user {self.user.upper()}" if self.user else "no login"
-        body = " ".join(self.text.split())[:160]
-        return f"{self.method} {self.url} ({who}) -> {self.status} {body}"
+        return f"{self.method} {self.url} ({who}) -> {self.status}"
+
+    def summary(self):
+        """For findings where the body is itself the secret."""
+        return f"{self.head()} {self.kind or 'no type'}, {len(self.text)} characters"
+
+    def __str__(self):
+        # Mask first: a secret cut in half by the truncation would no longer be recognised.
+        return f"{self.head()} {' '.join(self.mask(self.text).split())[:160]}"
 
 
 class Client:
@@ -190,6 +199,7 @@ class Client:
         finally:
             connection.close()
         response = Response(method.upper(), url, user, answer.status, answer.headers, text)
+        response.mask = self.mask
         if user:
             self.keep_cookies(user, response)
         return response

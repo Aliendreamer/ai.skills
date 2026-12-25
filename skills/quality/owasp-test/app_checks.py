@@ -11,6 +11,16 @@ SENSITIVE_FIELD = re.compile(r"pass(word|hash)?|secret|token|api[_-]?key|ssn|cre
 SENSITIVE_FILES = ["/.env", "/.git/config", "/config.json", "/.aws/credentials", "/appsettings.json", "/server-status"]
 
 
+# A status that shows the server understood the request and said no.
+DENIED = (401, 403)
+WRONG_PASSWORD = (400, 401, 422)
+
+
+def broken_status(status):
+    """The server failed or throttled us, so the answer says nothing about the weakness."""
+    return status >= 500 or status == 429
+
+
 def scheme_of(ctx):
     return urllib.parse.urlsplit(ctx.base_url()).scheme
 
@@ -18,9 +28,13 @@ def scheme_of(ctx):
 @check("headers", ["web", "api"], 1, about="security response headers (misconfiguration)")
 def headers(ctx):
     response = ctx.client.send(None, "GET", "/")
+    if broken_status(response.status):
+        return Result("headers", "NOT COVERED", f"the front page answered {response.status}", [str(response)])
     missing = [h for h in ("Content-Security-Policy", "X-Content-Type-Options") if h not in response.headers]
     if missing:
         return Result("headers", "FAIL", "missing response headers: " + ", ".join(missing), [str(response)])
+    if response.status >= 400:
+        return Result("headers", "PARTIAL", f"set on an error answer ({response.status}); no working page was seen")
     return Result("headers", "PASS", "Content-Security-Policy and X-Content-Type-Options are set")
 
 
@@ -57,30 +71,48 @@ def cors(ctx):
         return Result("cors", "FAIL", "reflects any Origin and allows credentials", [str(response)])
     if allow == "https://evil.example":
         return Result("cors", "FAIL", "reflects an arbitrary Origin", [str(response)])
+    if broken_status(response.status):
+        return Result("cors", "NOT COVERED", f"the front page answered {response.status}")
+    if response.status >= 400:
+        return Result("cors", "PARTIAL", f"no untrusted Origin on an error answer ({response.status})")
     return Result("cors", "PASS", "does not reflect an untrusted Origin")
 
 
-@check("error-details", ["web", "api"], 2, about="error handling and stack-trace disclosure")
+@check("error-details", ["web", "api"], 5, needs=("a",), about="error handling and stack-trace disclosure")
 def error_details(ctx):
-    probes = [
-        ctx.client.send(None, "GET", "/api/orders/not-a-number"),
-        ctx.client.send(None, "POST", "/login", raw=b"{ this is not json"),
-    ]
+    # A probe only counts if the same route works with good input; otherwise its refusal says nothing.
+    probes = []
+    if objects := ctx.target.get("objects"):
+        oid, created, _ = ctx.create(objects[0], "a")
+        if created.ok and oid is not None and ctx.read(objects[0], "a", oid).ok:
+            probes.append(ctx.read(objects[0], "a", "not-a-number"))
+    if (login := ctx.target.get("login")) and "a" in ctx.client.login_answers:
+        probes.append(ctx.client.send(None, "POST", login["path"], raw=b"{ this is not json"))
     traces = [str(r) for r in probes if STACK_TRACE.search(r.text)]
     if traces:
         return Result("error-details", "FAIL", "a server error exposes a stack trace", traces)
+    # 401, 403 and 404 usually mean the request never reached the code that reads the input.
+    reached = [r for r in probes if r.status in (200, 400, 422) or r.status >= 500]
+    if not reached:
+        return Result("error-details", "NOT COVERED", "bad input reached no route known to work", [str(r) for r in probes])
+    if len(reached) < 2:
+        return Result("error-details", "PARTIAL", "only one of the two bad inputs could be tested")
     return Result("error-details", "PASS", "errors do not expose a stack trace")
 
 
 @check("exposed-files", ["web", "api"], len(SENSITIVE_FILES), about="secrets and dotfiles served to anyone")
 def exposed_files(ctx):
-    leaks = []
+    leaks, unclear = [], []
     for path in SENSITIVE_FILES:
         response = ctx.client.send(None, "GET", path)
         if response.ok and response.text.strip():
-            leaks.append(str(response))
+            leaks.append(response.summary())
+        elif not (response.ok or 300 <= response.status < 400 or response.status in (*DENIED, 404, 410)):
+            unclear.append(response.head())
     if leaks:
         return Result("exposed-files", "FAIL", "a sensitive file is served", leaks)
+    if unclear:
+        return Result("exposed-files", "NOT COVERED", f"{len(unclear)} paths gave no clear answer", unclear[:3])
     return Result("exposed-files", "PASS", f"none of {len(SENSITIVE_FILES)} sensitive paths are served")
 
 
@@ -104,17 +136,25 @@ def login_required(ctx):
         paths.append(ctx.target["me"])
     if not paths:
         return Result("login-required", "NOT COVERED", "the target names no protected endpoint to probe")
-    leaked, shells = [], []
+    leaked, shells, missing, unclear = [], [], [], []
     for path in paths:
         response = ctx.client.send(None, "GET", path)
         if has_data(response):
             leaked.append(str(response))
         elif response.ok:
             shells.append(str(response))
+        elif response.status in (404, 410):
+            missing.append(str(response))
+        elif not (300 <= response.status < 400 or response.status in DENIED):
+            unclear.append(str(response))
     if leaked:
         return Result("login-required", "FAIL", "a protected endpoint returns data without a login", leaked)
     if shells:
         return Result("login-required", "PARTIAL", "a protected endpoint answers 200 to anyone but leaks no data", shells)
+    if unclear:
+        return Result("login-required", "NOT COVERED", "an endpoint neither answered nor refused", unclear)
+    if missing:
+        return Result("login-required", "PARTIAL", "an endpoint answers 404, so it may not be there", missing)
     return Result("login-required", "PASS", "protected endpoints need a login")
 
 
@@ -142,9 +182,13 @@ def function_access(ctx):
     admin = ctx.target.get("admin")
     if not admin:
         return Result("function-access", "NOT COVERED", "the target names no admin-only endpoint")
-    reached = [str(r) for p in admin if has_data(r := ctx.client.send("a", "GET", p))]
-    if reached:
+    answers = [ctx.client.send("a", "GET", p) for p in admin]
+    if reached := [str(r) for r in answers if has_data(r)]:
         return Result("function-access", "FAIL", "an ordinary user reaches an admin-only endpoint", reached)
+    if unclear := [str(r) for r in answers if r.status not in (*DENIED, 404)]:
+        return Result("function-access", "NOT COVERED", "an endpoint did not clearly refuse", unclear)
+    if missing := [str(r) for r in answers if r.status == 404]:
+        return Result("function-access", "PARTIAL", "an endpoint answers 404, so it may not be there", missing)
     return Result("function-access", "PASS", "admin-only endpoints refuse an ordinary user")
 
 
@@ -157,7 +201,10 @@ def mass_assignment(ctx):
     oid, created, _ = ctx.create(obj, "a", extra=forbidden)
     if oid is None:
         return Result("mass-assignment", "NOT COVERED", "could not create the object with extra fields", [str(created)])
-    back = ctx.read(obj, "a", oid).json or {}
+    answer = ctx.read(obj, "a", oid)
+    if not created.ok or not answer.ok or answer.json is None:
+        return Result("mass-assignment", "NOT COVERED", "the object could not be created and read back", [str(answer)])
+    back = answer.json
     took = {k: v for k, v in forbidden.items() if _field(back, k) == v}
     if took:
         return Result("mass-assignment", "FAIL", f"the client set protected fields: {took}")
@@ -178,7 +225,8 @@ def data_exposure(ctx):
         return Result("data-exposure", "NOT COVERED", "no readable JSON profile to inspect")
     found = sorted({k for k in _keys(response.json) if SENSITIVE_FIELD.fullmatch(k) or SENSITIVE_FIELD.search(k)})
     if found:
-        return Result("data-exposure", "FAIL", "the profile exposes sensitive fields: " + ", ".join(found), [str(response)])
+        return Result("data-exposure", "FAIL", "the profile exposes sensitive fields: " + ", ".join(found),
+                      [response.summary()])
     return Result("data-exposure", "PASS", "the profile exposes no sensitive fields")
 
 
@@ -192,13 +240,17 @@ def _keys(data):
             yield from _keys(item)
 
 
-@check("injection", ["web", "api"], 4, needs=("a",), about="SQL injection and reflected cross-site scripting")
+@check("injection", ["web", "api"], 6, needs=("a",), about="SQL injection and reflected cross-site scripting")
 def injection(ctx):
     inputs = ctx.target.get("inputs")
     if not inputs:
         return Result("injection", "NOT COVERED", "the target names no input to test")
-    findings = []
+    findings, untested = [], []
     for spec in inputs:
+        # An input that rejects a harmless value would reject the payloads too, which proves nothing.
+        if not ctx.client.request("a", spec, input="lamp").ok:
+            untested.append(_where(spec))
+            continue
         marker = ctx.marker().replace("-", "")
         payload = f"<script>{marker}</script>"
         reflected = ctx.client.request("a", spec, input=payload)
@@ -209,6 +261,10 @@ def injection(ctx):
             findings.append("SQL error on a quote at " + _where(spec))
     if findings:
         return Result("injection", "FAIL", "; ".join(findings))
+    if len(untested) == len(inputs):
+        return Result("injection", "NOT COVERED", "no input accepted a harmless value: " + ", ".join(untested))
+    if untested:
+        return Result("injection", "PARTIAL", "not tested, a harmless value was refused: " + ", ".join(untested))
     return Result("injection", "PASS", f"{len(inputs)} inputs reflected nothing and survived a quote")
 
 
@@ -221,14 +277,21 @@ def ssrf(ctx):
     specs = ctx.target.get("urls")
     if not specs:
         return Result("ssrf", "NOT COVERED", "the target names no endpoint that fetches a URL")
-    findings = []
+    findings, refused, unclear = [], [], []
     for spec in specs:
         response = ctx.client.request("a", spec, input="http://127.0.0.1:1/")
         if response.ok or response.status >= 500:
             findings.append(f"{_where(spec)} tried to fetch an internal URL ({response.status})")
+        elif response.status in (400, 422):
+            refused.append(_where(spec))
+        else:
+            unclear.append(f"{_where(spec)} ({response.status})")
     if findings:
         return Result("ssrf", "FAIL", "; ".join(findings))
-    return Result("ssrf", "PASS", "URL inputs are validated before fetching")
+    if unclear:
+        return Result("ssrf", "NOT COVERED", "the address was never looked at: " + ", ".join(unclear))
+    return Result("ssrf", "PARTIAL", "an internal address was refused; this can't be told from any other refusal, "
+                                     "and only one address form was tried")
 
 
 @check("open-redirect", ["web"], 2, about="redirect to an attacker's site")
@@ -237,15 +300,24 @@ def open_redirect(ctx):
     if not specs:
         return Result("open-redirect", "NOT COVERED", "the target names no redirect to test")
     base_host = host_of(ctx.base_url())
-    findings = []
+    findings, refused, unclear = [], [], []
     for spec in specs:
         response = ctx.client.request(None, spec, input="https://evil.example/path")
         location = response.headers.get("Location", "")
         host = host_of(location)
-        if 300 <= response.status < 400 and host and host not in (base_host, "127.0.0.1", "localhost"):
-            findings.append(f"{_where(spec)} redirects to {host}")
+        if 300 <= response.status < 400:
+            if host and host not in (base_host, "127.0.0.1", "localhost"):
+                findings.append(f"{_where(spec)} redirects to {host}")
+        elif response.status in (400, 422):
+            refused.append(_where(spec))
+        else:
+            unclear.append(f"{_where(spec)} ({response.status})")
     if findings:
         return Result("open-redirect", "FAIL", "; ".join(findings))
+    if unclear:
+        return Result("open-redirect", "NOT COVERED", "no redirect was seen: " + ", ".join(unclear))
+    if refused:
+        return Result("open-redirect", "PARTIAL", "refused without redirecting: " + ", ".join(refused))
     return Result("open-redirect", "PASS", "redirect targets stay on the site")
 
 
@@ -257,20 +329,27 @@ def session_end(ctx):
     if not ctx.target.get("logout") or not ctx.target.get("me"):
         return Result("session-end", "NOT COVERED", "the target names no logout or no `me` endpoint")
     saved = "; ".join(f"{k}={v}" for k, v in cookies.items())
-    ctx.client.request("a", ctx.target["logout"])
+    logout = ctx.client.request("a", ctx.target["logout"])
+    if logout.status >= 400:
+        return Result("session-end", "NOT COVERED", f"the logout answered {logout.status}", [str(logout)])
     after = ctx.client.send(None, "GET", ctx.target["me"], headers={"Cookie": saved})
     if after.ok:
         return Result("session-end", "FAIL", "the old session still works after logout", [str(after)])
+    if not (300 <= after.status < 400 or after.status in DENIED):
+        return Result("session-end", "NOT COVERED", f"`me` answered {after.status} after logout", [str(after)])
     return Result("session-end", "PASS", "the session is invalid after logout")
 
 
-@check("user-enumeration", ["web", "api"], 2, about="login reveals which emails exist")
+@check("user-enumeration", ["web", "api"], 5, needs=("a",), about="login reveals which emails exist")
 def user_enumeration(ctx):
     email = (ctx.client.credentials.get("a") or {}).get("user")
     if not email:
         return Result("user-enumeration", "NOT COVERED", "no email/password user to probe with")
     known = ctx.client.try_password(None, email, "wrong-on-purpose-xyz")
     missing = ctx.client.try_password(None, f"no-such-{ctx.marker()}@example.test", "wrong-on-purpose-xyz")
+    if not all(r.status in WRONG_PASSWORD for r in (known, missing)):
+        return Result("user-enumeration", "NOT COVERED", "the login did not answer as to a wrong password",
+                      [str(known), str(missing)])
     shape = lambda r: (r.status, re.sub(r"\W+", " ", r.text.lower()).strip())
     if shape(known) != shape(missing):
         return Result("user-enumeration", "FAIL", "a wrong password and an unknown email give different answers",
@@ -284,22 +363,33 @@ def rate_limits(ctx):
     if not specs:
         return Result("rate-limits", "NOT COVERED", "the target names no expensive endpoint")
     spec = specs[0] if isinstance(specs[0], dict) else {"path": specs[0]}
+    worked = 0
     for i in range(40):
         response = ctx.client.request("b", spec)
         if response.status == 429:
+            if not worked:
+                return Result("rate-limits", "NOT COVERED", "throttled before any request worked", [str(response)])
             return Result("rate-limits", "PASS", f"rate limited after {i + 1} requests")
+        worked += response.ok
+    if not worked:
+        return Result("rate-limits", "NOT COVERED", "no request to the expensive endpoint worked", [str(response)])
     return Result("rate-limits", "FAIL", "40 requests to an expensive endpoint, never rate limited")
 
 
-@check("login-limits", ["web", "api"], 11, about="no limit on wrong-password attempts")
+@check("login-limits", ["web", "api"], 13, needs=("b",), about="no limit on wrong-password attempts")
 def login_limits(ctx):
     email = (ctx.client.credentials.get("b") or {}).get("user")
     if not email:
         return Result("login-limits", "NOT COVERED", "no email/password user B to probe with")
+    first = None
     for i in range(10):
         response = ctx.client.try_password(None, email, f"wrong-{i}")
-        if response.status == 429 or response.status not in (200, 401):
+        if response.status == 429 or (first and first != response.status and response.status in (403, 423)):
             return Result("login-limits", "PASS", f"bad logins are limited after {i + 1} tries ({response.status})")
         if response.ok:
             return Result("login-limits", "NOT COVERED", "a wrong password was accepted; check the credentials file")
+        first = first or response.status
+        if response.status != first or first not in WRONG_PASSWORD:
+            return Result("login-limits", "NOT COVERED", "the login did not answer as to a wrong password",
+                          [str(response)])
     return Result("login-limits", "FAIL", "10 wrong passwords in a row, never limited")
