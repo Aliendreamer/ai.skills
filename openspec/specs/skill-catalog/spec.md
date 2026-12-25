@@ -13,22 +13,33 @@ catalog is derived, validated, and loaded through one shared library.
 The system SHALL define store content as items under `skills/` and `prompts/`, where each item declares its metadata in
 YAML frontmatter that is the single source of truth for the catalog.
 
-A skill item SHALL be a folder `skills/<category>/<id>/` containing `SKILL.md`, where `<category>` is one of
-`workflow`, `frontend`, `dependencies`, `quality`, `agent-setup`, `puzzles`. A prompt item SHALL be a folder
-`prompts/<id>/` containing `PROMPT.md`. A skill's category SHALL come from its folder alone; frontmatter does not
-declare it.
+#### Scenario: Metadata is read from the item
+
+- **WHEN** an item declares its metadata in its YAML frontmatter
+- **THEN** the catalog entry is taken from that frontmatter
+
+### Requirement: Item folders and categories
+
+A skill item SHALL be a folder `skills/<category>/<id>/` containing `SKILL.md`, where `<category>` is one of `workflow`,
+`frontend`, `dependencies`, `quality`, `agent-setup`, `puzzles`. A prompt item SHALL be a folder `prompts/<id>/`
+containing `PROMPT.md`. A skill's category SHALL come from its folder alone; frontmatter does not declare it.
+
+#### Scenario: Non-item files are ignored
+
+- **WHEN** a file such as `skills/README.md` or `skills/workflow/README.md` exists without an item folder
+- **THEN** it is not treated as a catalog item
+
+#### Scenario: Ungrouped skill folder is reported
+
+- **WHEN** `skills/example-skill/SKILL.md` exists directly under `skills/`, outside any category folder
+- **THEN** catalog generation fails and names the folder, rather than silently skipping it
+
+### Requirement: Frontmatter layout
 
 Skill frontmatter SHALL follow the Agent Skills spec. Its top-level keys are `name` (= id) and `description`, plus the
 Claude Code fields `disable-model-invocation` and `user-invocable`. The catalog fields `type` (`skill`), `tags` (list),
 `agents` (list) and `version` (semver), and any other descriptive key such as `author`, SHALL sit under a `metadata`
-map. Prompt frontmatter SHALL stay flat: `name`, `description`, `type` (`prompt`), `tags`, `agents`, `version` and
-`appPattern`, all at top level.
-
-An item folder MAY contain auxiliary files beside its `SKILL.md` or `PROMPT.md` — further markdown, executable scripts,
-templates, or a licence file. Auxiliary files SHALL NOT carry catalog metadata: the catalog entry is derived from the
-item's `SKILL.md` or `PROMPT.md` frontmatter alone, and any frontmatter in an auxiliary file is ignored for catalog
-purposes. An item whose behaviour depends on auxiliary files SHALL say so in its description, because they do not reach
-every target agent.
+map.
 
 #### Scenario: Skill item with valid frontmatter
 
@@ -41,15 +52,22 @@ every target agent.
 - **WHEN** a `SKILL.md` declares `tags`, `agents`, `type` or `version` at the top level instead of under `metadata`
 - **THEN** validation fails and names the file and the misplaced keys
 
+### Requirement: Prompt frontmatter stays flat
+
+Prompt frontmatter SHALL stay flat: `name`, `description`, `type` (`prompt`), `tags`, `agents`, `version` and
+`appPattern`, all at top level.
+
 #### Scenario: Prompt item with valid frontmatter
 
 - **WHEN** `prompts/example-prompt/PROMPT.md` declares the flat fields plus type `prompt` and `appPattern`
 - **THEN** the item is recognized as a valid prompt entry
 
-#### Scenario: Non-item files are ignored
+### Requirement: Auxiliary files in an item folder
 
-- **WHEN** a file such as `skills/README.md` or `skills/workflow/README.md` exists without an item folder
-- **THEN** it is not treated as a catalog item
+An item folder MAY contain auxiliary files beside its `SKILL.md` or `PROMPT.md` — further markdown, executable scripts,
+templates, or a licence file. Auxiliary files SHALL NOT carry catalog metadata: the catalog entry is derived from the
+item's `SKILL.md` or `PROMPT.md` frontmatter alone, and any frontmatter in an auxiliary file is ignored for catalog
+purposes. An item whose behaviour depends on auxiliary files SHALL say so in its description.
 
 #### Scenario: Auxiliary files do not produce entries
 
@@ -60,11 +78,6 @@ every target agent.
 
 - **WHEN** an auxiliary markdown file inside an item folder carries its own YAML frontmatter
 - **THEN** that frontmatter contributes nothing to the catalog
-
-#### Scenario: Ungrouped skill folder is reported
-
-- **WHEN** `skills/example-skill/SKILL.md` exists directly under `skills/`, outside any category folder
-- **THEN** catalog generation fails and names the folder, rather than silently skipping it
 
 ### Requirement: Catalog generation
 
@@ -88,9 +101,7 @@ category folder), and a POSIX-style relative `path`.
 
 The system SHALL provide `validateCatalog(catalog, root)` that returns a list of violations (empty when valid). It SHALL
 enforce: ids are unique across all categories and kebab-case; required fields are present; `type` is `skill` or
-`prompt`; every value in `agents` is one of `claude`, `codex`, `cursor`, `gemini`, `copilot`; `version` is valid
-semver; each `path` exists on disk; prompt entries declare `appPattern`; skill entries declare a `category` from the
-allowed set whose value matches the category segment of their `path`; and prompt entries declare no `category`.
+`prompt`; every value in `agents` is one of `claude`, `codex`, `cursor`, `gemini`, `copilot`; `version` is valid semver.
 
 #### Scenario: Valid catalog passes
 
@@ -111,6 +122,12 @@ allowed set whose value matches the category segment of their `path`; and prompt
 
 - **WHEN** an entry's `version` is not valid semver
 - **THEN** a violation is returned
+
+### Requirement: Validation of paths and categories
+
+Validation SHALL also enforce that each `path` exists on disk; prompt entries declare `appPattern`; skill entries
+declare a `category` from the allowed set whose value matches the category segment of their `path`; and prompt entries
+declare no `category`.
 
 #### Scenario: Missing path rejected
 
@@ -196,13 +213,11 @@ The system SHALL provide a `validate` build target that fails when the committed
 
 ### Requirement: An item advertises only agents that can install it
 
-An item's `agents` list SHALL name only agents for which that item type can actually be installed.
-Advertising an agent the installer cannot resolve turns a browse-time promise into an install-time
-error, and the catalog is the only thing a consumer can check before trying.
+An item's `agents` list SHALL name only agents for which that item type can actually be installed. The catalog is all a
+consumer can check before installing.
 
-Agent support differs by item type: an agent that can receive prompts does not necessarily receive
-skills. The list is therefore validated against the destinations available for the item's own
-`type`, not against the set of known agents.
+Agent support differs by item type: an agent that can receive prompts does not necessarily receive skills. The list is
+therefore validated against the destinations available for the item's own `type`, not against the set of known agents.
 
 #### Scenario: Skill omits an agent with no skill destination
 
@@ -222,14 +237,12 @@ skills. The list is therefore validated against the destinations available for t
 
 ### Requirement: Redistributed third-party items carry their licence and attribution
 
-An item that redistributes work the store owner did not author SHALL ship that work's upstream
-licence text as a file in the item folder, and SHALL name the upstream author and source in its
-`SKILL.md`. Its frontmatter `author` SHALL name the upstream author rather than the store owner.
+An item that redistributes work the store owner did not author SHALL ship that work's upstream licence text as a file in
+the item folder, and SHALL name the upstream author and source in its `SKILL.md`. Its frontmatter `author` SHALL name
+the upstream author rather than the store owner.
 
-This is a licence obligation, not a courtesy: the store is published under its own copyright to
-public package registries, and permissive licences condition redistribution on the notice
-travelling with the copy. The catalog does not carry `author`, so the in-folder licence file is the
-only place the notice reliably reaches an installed copy.
+Licences require the notice to travel with every redistributed copy. The catalog does not carry `author`, so the
+in-folder licence file is the only place the notice reliably reaches an installed copy.
 
 #### Scenario: Third-party item ships its licence
 

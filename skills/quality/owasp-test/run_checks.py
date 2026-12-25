@@ -44,13 +44,14 @@ def main(argv=None, stream=sys.stdout):
     if not names:
         print("no checks match that group/only selection", file=sys.stderr)
         return 2
+    total = 0
+    for name, count in checks.plan(names):
+        print(f"  up to {count:>4}  {name}", file=stream)
+        total += count
+    print(f"  up to {total} requests in all (cap {args.max_requests})", file=stream)
     if args.plan:
-        total = 0
-        for name, count in checks.plan(names):
-            print(f"  up to {count:>4}  {name}", file=stream)
-            total += count
-        print(f"  up to {total} requests in all (cap {args.max_requests})", file=stream)
         return 0
+    stream.flush()
     try:
         target = client_lib.load_target(args.target)
         credentials = client_lib.load_credentials(args.credentials)

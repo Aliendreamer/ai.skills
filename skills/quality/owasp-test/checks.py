@@ -43,8 +43,13 @@ def select(groups, only=None):
     return [name for name, c in REGISTRY.items() if c.groups & groups and (only is None or name in only)]
 
 
+# The most a runner can send to make sure one user is logged in: a failed proof, the login page, the login, a proof.
+LOGIN_COST = 6
+
+
 def plan(names):
-    return [(name, REGISTRY[name].requests) for name in names]
+    """Upper bounds per check, including the logins the runner does for it."""
+    return [(name, REGISTRY[name].requests + LOGIN_COST * len(REGISTRY[name].needs)) for name in names]
 
 
 def host_of(url):

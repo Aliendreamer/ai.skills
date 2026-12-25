@@ -9,14 +9,14 @@ Install a store prompt onto disk for a target agent: resolve the destination per
 
 ### Requirement: Prompt destination resolution
 
-The system SHALL resolve the destination for a prompt given an agent, scope, id, and bases. Supported agents and
-destinations:
+The system SHALL resolve the destination for a prompt given an agent, scope, id, and bases. Destinations, at project or
+global scope unless noted:
 
-- `claude` → `<base>/.claude/commands/<id>.md` (project or global)
+- `claude` → `<base>/.claude/commands/<id>.md`
 - `codex` → `<home>/.codex/prompts/<id>.md` (global only)
-- `cursor` → `<base>/.cursor/commands/<id>.md` (project or global)
+- `cursor` → `<base>/.cursor/commands/<id>.md`
 - `copilot` → project `<project>/.github/prompts/<id>.prompt.md`, global `<home>/.copilot/prompts/<id>.prompt.md`
-- `gemini` → `<base>/.gemini/commands/<id>.toml` (project or global)
+- `gemini` → `<base>/.gemini/commands/<id>.toml`
 
 #### Scenario: Resolve a claude project prompt path
 

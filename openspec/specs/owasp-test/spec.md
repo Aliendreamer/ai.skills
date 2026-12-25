@@ -113,8 +113,9 @@ says they are allowed to test it.
 
 ### Requirement: Scripts limit harm
 
-The bundled checks SHALL be able to print the planned number of requests without sending any, and the skill SHALL run
-that before testing. Scripts SHALL stop at their request cap, change only records they
+The bundled checks SHALL print an upper bound of their requests before sending, and only that when started with
+`--plan`. ZAP's wrapper SHALL print its hosts, login and time limit before scanning. Scripts SHALL stop at their request
+cap, change only records they
 created, and send no `DELETE` and no overload traffic. Before ZAP starts, the skill SHALL tell the user that it may
 change or delete data the test user can reach, and SHALL wait for a yes.
 
@@ -127,6 +128,11 @@ change or delete data the test user can reach, and SHALL wait for a yes.
 
 - **WHEN** the bundled checks are started with `--plan`
 - **THEN** the planned number of requests is printed and none is sent
+
+#### Scenario: A run without `--plan`
+
+- **WHEN** a script is started
+- **THEN** it prints its plan before the first request
 
 ### Requirement: Credentials stay hidden
 

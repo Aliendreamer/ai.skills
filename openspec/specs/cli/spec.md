@@ -84,26 +84,9 @@ The CLI SHALL also be distributed as a .NET global tool that exposes the `ai-ski
 
 ### Requirement: Install skills with add
 
-The CLI SHALL provide `add [ids...]` that installs the selected items to one or more agents. The
-interactive `add` wizard SHALL also be the **default command**: running the CLI with no command (and
-no operands) SHALL launch it directly.
-
-With no ids and no `--all`, `add` SHALL run the interactive wizard with these steps: a **type filter**
-(Skills / Prompts / Everything) that scopes the item list, a **multi-select** of the matching items, a
-**multi-select** of agents, and a single **scope** prompt. `--all` SHALL select every item.
-
-The wizard SHALL support going **back** one step: single-select steps (type, scope) SHALL offer a
-back choice, and multi-select steps (items, agents) SHALL treat an empty submission as going back.
-Going back from the first step (type) SHALL cancel the wizard without installing anything.
-
-The target agents SHALL come from `--agent` — which accepts a comma-separated list (e.g. `claude,cursor`) — from
-`--all-agents` (every supported agent), or from an interactive **multi-select** prompt. The scope SHALL come from
-`--project`/`--global` or a single prompt asked once for the whole run after agents are chosen, defaulting to `project`.
-`--yes` SHALL skip prompts, requiring agents to be specified via `--agent` or `--all-agents`.
-
-Each selected item SHALL be fetched once and installed to every selected agent: `skill` entries via the skill installer,
-`prompt` entries via the prompt installer (rendered to each agent's format). A failure on one item/agent pair SHALL be
-reported without aborting the rest of the batch, and each result line SHALL name the agent.
+The CLI SHALL provide `add [ids...]` that installs the selected items to one or more agents. The interactive `add`
+wizard SHALL also be the **default command**: running the CLI with no command (and no operands) SHALL launch it
+directly.
 
 #### Scenario: No command launches the wizard
 
@@ -115,6 +98,23 @@ reported without aborting the rest of the batch, and each result line SHALL name
 - **WHEN** the CLI is run as `list`, `search`, `info`, or `add` with arguments
 - **THEN** that command runs as specified, not the default wizard
 
+### Requirement: Add wizard steps
+
+With no ids and no `--all`, `add` SHALL run the interactive wizard with these steps: a **type filter** (Skills / Prompts
+/ Everything) that scopes the item list, a **multi-select** of the matching items, a **multi-select** of agents, and a
+single **scope** prompt. `--all` SHALL select every item.
+
+#### Scenario: Run the wizard
+
+- **WHEN** `add` runs with no ids and no `--all`
+- **THEN** it asks for the type, the items, the agents and the scope, and offers only items of the chosen type
+
+### Requirement: Going back in the add wizard
+
+The wizard SHALL support going **back** one step: single-select steps (type, scope) SHALL offer a back choice, and
+multi-select steps (items, agents) SHALL treat an empty submission as going back. Going back from the first step (type)
+SHALL cancel the wizard without installing anything.
+
 #### Scenario: Go back from a wizard step
 
 - **WHEN** the user is at the agents step and submits an empty selection
@@ -124,6 +124,13 @@ reported without aborting the rest of the batch, and each result line SHALL name
 
 - **WHEN** the user chooses back at the type step
 - **THEN** the wizard exits without installing anything
+
+### Requirement: Agents and scope for add
+
+The target agents SHALL come from `--agent` — which accepts a comma-separated list (e.g. `claude,cursor`) — from
+`--all-agents` (every supported agent), or from an interactive **multi-select** prompt. The scope SHALL come from
+`--project`/`--global` or a single prompt asked once for the whole run after agents are chosen, defaulting to `project`.
+`--yes` SHALL skip prompts, requiring agents to be specified via `--agent` or `--all-agents`.
 
 #### Scenario: Add explicit skill ids non-interactively
 
@@ -140,11 +147,6 @@ reported without aborting the rest of the batch, and each result line SHALL name
 - **WHEN** `add my-skill --all-agents --project --yes` runs and `my-skill` is a skill
 - **THEN** the skill is installed to every supported agent's project destination
 
-#### Scenario: Unknown id rejected
-
-- **WHEN** `add nope --agent claude --yes` runs and `nope` is not in the catalog
-- **THEN** the CLI reports the unknown id and exits non-zero without installing anything
-
 #### Scenario: Unknown agent rejected
 
 - **WHEN** `add my-skill --agent claude,bogus --yes` runs and `bogus` is not a supported agent
@@ -154,6 +156,17 @@ reported without aborting the rest of the batch, and each result line SHALL name
 
 - **WHEN** `add my-skill --yes` runs with neither `--agent` nor `--all-agents`
 - **THEN** the CLI reports that an agent is required with `--yes` and exits non-zero
+
+### Requirement: Installing the selected items
+
+Each selected item SHALL be fetched once and installed to every selected agent: `skill` entries via the skill installer,
+`prompt` entries via the prompt installer (rendered to each agent's format). A failure on one item/agent pair SHALL be
+reported without aborting the rest of the batch, and each result line SHALL name the agent.
+
+#### Scenario: Unknown id rejected
+
+- **WHEN** `add nope --agent claude --yes` runs and `nope` is not in the catalog
+- **THEN** the CLI reports the unknown id and exits non-zero without installing anything
 
 #### Scenario: Adding a prompt installs it
 

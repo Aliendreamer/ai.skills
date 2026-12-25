@@ -18,11 +18,11 @@
 
 ## 2. Windows-side script
 
-- [ ] 2.1 Write `skills/workflow/setup-wsl/Set-WslConfig.ps1` (PowerShell 5.1 compatible) with `-Memory`, `-Swap`,
+- [x] 2.1 Write `skills/workflow/setup-wsl/Set-WslConfig.ps1` (PowerShell 5.1 compatible) with `-Memory`, `-Swap`,
   `-AutoMemoryReclaim`, `-SparseVhd`, `-ConfigPath`, `-Check`, `-Apply`; memory default = half of host RAM;
   INI merge keeps unknown keys; writes UTF-8 without BOM; backup before write. Verify: the PowerShell parser loads
   it without errors (`[System.Management.Automation.Language.Parser]::ParseFile`) where PowerShell is available
-- [ ] 2.2 Record a manual test for the user: `-ConfigPath` on a temp copy of a `.wslconfig` with a
+- [x] 2.2 Record a manual test for the user: `-ConfigPath` on a temp copy of a `.wslconfig` with a
   `networkingMode` key, run preview, apply, apply again. Verify: the steps are written in SKILL.md and the user
   ran them (PowerShell is not reachable from the agent sandbox)
 
@@ -45,7 +45,7 @@
 
 ## 4. On this machine
 
-- [ ] 4.1 Run the skill for real: preview, user runs `setup-wsl.sh --apply` and `Set-WslConfig.ps1 -Apply`,
+- [x] 4.1 Run the skill for real: preview, user runs `setup-wsl.sh --apply` and `Set-WslConfig.ps1 -Apply`,
   `set-sparse` and `wsl --shutdown`; then `setup-wsl.sh --check` exits 0. Verify: `docker info` shows the
   `json-file` log driver and `systemctl is-active fstrim.timer` reports active
 
@@ -53,3 +53,6 @@
 
 - Run `cleanup-local-wsl` to reclaim the space already used.
 - Archive the change and commit.
+
+Closed on 2026-12-25 at the user's request. Confirmed then: the PowerShell parser loads the script with no errors and
+`setup-wsl.sh --check` exits 0. Not confirmed: the manual test in 2.2, and `fstrim.timer` was enabled but inactive.

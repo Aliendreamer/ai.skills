@@ -730,6 +730,23 @@ class Cli(WithApp):
         self.assertTrue(any(d["result"] == "FAIL" for d in data))
         self.assertNotIn(USERS["anna@example.test"], report.read_text())
 
+    def test_every_run_prints_its_plan_first(self):
+        code, text = self.call(self.app(False), "--group", "web")
+        self.assertLess(text.index("requests in all"), text.index("headers             "))
+
+    def test_no_check_sends_more_than_planned(self):
+        import app_checks, chat_checks  # noqa: F401, E401
+        import checks
+
+        for broken in (True, False):
+            ctx = self.context(self.app(broken))
+            planned = dict(checks.plan(checks.select(("web", "api", "chat"))))
+            before = 0
+            for result in checks.run_all(ctx, list(planned)):
+                with self.subTest(broken=broken, check=result.check):
+                    self.assertLessEqual(ctx.client.sent - before, planned[result.check])
+                before = ctx.client.sent
+
     def test_plan_sends_nothing(self):
         app = self.app(True)
         code, text = self.call(app, "--group", "web,api,chat", "--plan")
@@ -793,6 +810,24 @@ class Zap(WithApp):
         text = json.dumps(plan)
         json.loads(text)  # ZAP reads JSON as YAML; it must parse
         self.assertIn("loginRequestUrl", text)
+
+    def test_zap_says_what_it_will_do_before_scanning(self):
+        import io
+
+        import run_zap
+
+        out, order = io.StringIO(), []
+        app = self.app()
+
+        def fake_zap(cmd):
+            order.append(out.getvalue())
+            return 0, ""
+
+        run_zap.scan(self.target(app), self.credentials(), minutes=3, out_dir=str(self.folder / "o"), runner=fake_zap,
+                     stream=out)
+        self.assertIn(app.url, order[0])
+        self.assertIn("3 min", order[0])
+        self.assertIn("change or delete", order[0])
 
     def test_report_without_docker_is_not_covered(self):
         import run_zap

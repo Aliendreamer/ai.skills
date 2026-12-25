@@ -131,7 +131,7 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def scan(target_path, credentials_path, minutes, out_dir, allow_hosts=(), docker="docker", runner=default_runner):
+def scan(target_path, credentials_path, minutes, out_dir, allow_hosts=(), docker="docker", runner=default_runner, stream=sys.stdout):
     target = client_lib.load_target(target_path)
     credentials = client_lib.load_credentials(credentials_path)
     for key in ("web", "api"):
@@ -166,6 +166,10 @@ def scan(target_path, credentials_path, minutes, out_dir, allow_hosts=(), docker
     cmd = [docker, "run", "--rm", "--network", "host", *user_args, "-v", f"{work}:/zap/wrk:rw", IMAGE,
            "zap.sh", "-cmd", "-dir", "/zap/wrk", "-host", "127.0.0.1", "-port", str(free_port()),
            "-autorun", "/zap/wrk/plan.json"]
+    hosts = ", ".join(dict.fromkeys(target[k] for k in ("web", "api") if target.get(k)))
+    who = "logged in as user A" if authenticated else "without a login"
+    print(f"ZAP plan: scan {hosts} {who}, up to {minutes} min of active scanning. The number of requests is not "
+          "limited, and it can change or delete data.", file=stream, flush=True)
     try:
         code, stdout = runner(cmd)
         if not report_file.exists():
@@ -196,7 +200,7 @@ def main(argv=None, stream=sys.stdout):
     parser.add_argument("--allow-host", action="append", default=[], metavar="HOST")
     args = parser.parse_args(argv)
     try:
-        results = scan(args.target, args.credentials, args.minutes, args.out, allow_hosts=args.allow_host)
+        results = scan(args.target, args.credentials, args.minutes, args.out, allow_hosts=args.allow_host, stream=stream)
     except client_lib.Refused as error:
         print(f"cannot start: {error}", file=sys.stderr)
         return 2
