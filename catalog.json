@@ -717,7 +717,7 @@
         "gemini",
         "copilot"
       ],
-      "version": "0.10.1",
+      "version": "0.10.2",
       "category": "workflow",
       "path": "skills/workflow/setup-flow"
     },

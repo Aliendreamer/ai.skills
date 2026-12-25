@@ -18,7 +18,7 @@ metadata:
   type: skill
   tags: [setup, onboarding, workflow, agent-config, developer-flow, serena, settings]
   agents: [claude, codex, cursor, gemini, copilot]
-  version: 0.10.1
+  version: 0.10.2
   author: Aliendreamer
 ---
 
@@ -104,13 +104,13 @@ instructions, so it never runs unseen.
 
 Once approved, run the installer — it fetches from the store and drops each skill into the agent's
 skills dir (e.g. `.claude/skills/<id>/`). Both the CLI and the skill content are **pinned**: the
-CLI by `@1.0.0`, the skills by `--ref` set to the store commit that added the quality gate. Never drop
+CLI by `@1.0.0`, the skills by `--ref` set to the store commit with private hook markers. Never drop
 either pin, or swap them for `@latest` / `main`:
 
 ```bash
 npx -y @aliendreamer/ai-skills@1.0.0 add developer-flow context-hooks web-security-audit \
   llm-setup-audit md-files-audit [audit-package-version] [azure-devops-workflow] \
-  --ref b1eff815e3b42e712e67baea7504e33b8744046b \
+  --ref e1206e019bf7470ae47c28727adc47eb73f3bea0 \
   --agent <resolved-agent> --project --yes
 ```
 
