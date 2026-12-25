@@ -9,6 +9,10 @@ coverage/
 bin/
 obj/
 
+# Python bytecode (e.g. from running the owasp-test scripts/tests locally)
+__pycache__/
+*.pyc
+
 # Local, personal overrides — not shared
 .claude/settings.local.json
 .remember/

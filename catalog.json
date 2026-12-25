@@ -632,6 +632,29 @@
       "path": "prompts/nx-monorepo"
     },
     {
+      "id": "owasp-test",
+      "type": "skill",
+      "description": "Use to test a running app against the current OWASP lists with real requests, not just a code read — when the user asks for an OWASP test, a security test of a live app, access-control (IDOR/BOLA) testing, injection or XSS testing, or prompt-injection / AI-chat testing. Asks which lists to run (web, API, AI chat), looks the current editions up live, maps the app with the user's confirmation, then runs bundled Python checks plus an OWASP ZAP scan and reports every list item as PASS, PARTIAL, FAIL, READ or NOT COVERED. web-security-audit leads into this. Sends attacks, so it needs the user's go-ahead, two test users and a running (ideally throwaway) copy. Trigger terms — owasp, owasp top ten, security test, pentest the app, IDOR, BOLA, broken access control, SQL injection, XSS, SSRF, prompt injection, LLM top 10, AI chat security, ZAP.",
+      "tags": [
+        "security",
+        "owasp",
+        "testing",
+        "api",
+        "llm",
+        "quality"
+      ],
+      "agents": [
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot"
+      ],
+      "version": "0.1.0",
+      "category": "quality",
+      "path": "skills/quality/owasp-test"
+    },
+    {
       "id": "postgres-rules",
       "type": "skill",
       "description": "Use when writing or reviewing Postgres migrations, queries, roles, timeouts, pooling or backups, before giving an AI agent database access, or when a query suddenly turns slow. Fifteen production rules with the exceptions that matter, a repo review, and postgres-check.sql, a read-only report the user runs so the agent never needs a connection string. Trigger terms - postgres, postgresql, migration, ALTER TABLE, CREATE INDEX CONCURRENTLY, lock_timeout, statement_timeout, idle in transaction, PgBouncer, max_connections, pg_stat_statements, EXPLAIN ANALYZE, autovacuum, VACUUM FULL, read-only role, masked views, restore drill.",
@@ -849,7 +872,7 @@
     {
       "id": "web-security-audit",
       "type": "skill",
-      "description": "Use when reviewing a change, PR, or repo for application security regressions before committing or merging — especially after touching auth, cookies, CORS, OIDC, endpoints, secrets/.env, dependencies, or reverse-proxy/compose. Built for BFF cookie-session apps (.NET + TanStack + Keycloak behind a proxy) but the checks generalize. For the Claude Code agent config itself (settings.json permissions/sandbox/hooks), use llm-setup-audit instead.",
+      "description": "Use when reviewing a change, PR, or repo for application security regressions before committing or merging — especially after touching auth, cookies, CORS, OIDC, endpoints, secrets/.env, dependencies, or reverse-proxy/compose. Built for BFF cookie-session apps (.NET + TanStack + Keycloak behind a proxy) but the checks generalize. For the Claude Code agent config itself (settings.json permissions/sandbox/hooks), use llm-setup-audit instead. Leads into owasp-test for a full test (OWASP web/API/AI-chat lists) against a running app.",
       "tags": [
         "security",
         "audit",

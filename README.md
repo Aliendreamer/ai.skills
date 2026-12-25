@@ -183,6 +183,8 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 
 - `graphql-audit` — flag `@deprecated` fields/args used in `.graphql` operations.
 - `md-files-audit` — markdown formatting and markdownlint-cli2 setup.
+- `owasp-test` — test a running app against the current OWASP web/API/AI-chat lists with real requests, plus an OWASP
+  ZAP scan; the lists are looked up live, never pinned. `web-security-audit` leads into it.
 - `postgres-rules` — 15 production rules for migrations, queries, roles and backups, plus a read-only database report.
 - `web-security-audit` — app-security regression checks (auth, cookies, CORS, OIDC, secrets).
 

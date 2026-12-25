@@ -210,20 +210,24 @@
       "repository": "https://github.com/Aliendreamer/ai.skills",
       "license": "MIT",
       "keywords": [
+        "api",
         "audit",
         "database",
         "documentation",
         "dotnet",
         "graphql",
         "linting",
+        "llm",
         "markdown",
         "migrations",
+        "owasp",
         "performance",
         "postgres",
         "quality",
         "schema",
         "security",
         "smarttv",
+        "testing",
         "web"
       ],
       "category": "quality",
@@ -231,6 +235,7 @@
       "skills": [
         "./skills/quality/graphql-audit",
         "./skills/quality/md-files-audit",
+        "./skills/quality/owasp-test",
         "./skills/quality/postgres-rules",
         "./skills/quality/web-security-audit"
       ]
