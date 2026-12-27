@@ -1,3 +1,19 @@
+## 1.6.0 (2026-12-27)
+
+### 🚀 Features
+
+- **skills:** add llm-security-audit ([e6032b1](https://github.com/Aliendreamer/ai.skills/commit/e6032b1))
+
+### 🩹 Fixes
+
+- **skills:** print the owasp-test plan first and tidy the openspec specs ([2b5f377](https://github.com/Aliendreamer/ai.skills/commit/2b5f377))
+- **skills:** close gaps in the llm-security-audit scanner ([99a9c11](https://github.com/Aliendreamer/ai.skills/commit/99a9c11))
+- **skills:** judge shell flags by their own command in llm-security-audit ([a3c9582](https://github.com/Aliendreamer/ai.skills/commit/a3c9582))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 1.5.1 (2026-12-25)
 
 ### 🩹 Fixes
