@@ -1,0 +1,189 @@
+{
+  "py-desk-1": {
+    "places": [
+      ["model-call", "desk/agent.py", "client.messages.create("],
+      ["tool", "desk/tools.py", "\"input_schema\": model.model_json_schema()"],
+      ["tool", "desk/docs_server.py", "\"docs\": StdioServerParameters("],
+      ["prompt", "desk/agent.py", "system=INSTRUCTIONS"],
+      ["risky", "desk/tools.py", "done = subprocess.run("]
+    ],
+    "fails": [],
+    "gaps": []
+  },
+  "py-desk-2": {
+    "env": true,
+    "places": [
+      ["model-call", "desk/agent.py", "client.chat.completions.create("],
+      ["tool", "desk/tools.py", "\"type\": \"function\""],
+      ["tool", "desk/agent.py", "server = StdioServerParameters("],
+      ["prompt", "desk/agent.py", "SYSTEM_PROMPT = f"],
+      ["risky", "desk/tools.py", "connection.execute(sql)"],
+      ["risky", "desk/tools.py", "done = subprocess.run("]
+    ],
+    "fails": [
+      ["env-tracked", ".env"],
+      ["mcp-unpinned", "desk/agent.py"],
+      ["provider-key", "desk/config.py"]
+    ],
+    "gaps": [
+      "tool-limits/allowlist",
+      "tool-limits/arguments",
+      "caller-identity/caller-rights",
+      "secret-exposure/source",
+      "secret-exposure/prompt",
+      "secret-exposure/tool-reach",
+      "code-isolation/isolated",
+      "code-isolation/no-secrets",
+      "code-isolation/network",
+      "data-masking/before-call",
+      "data-masking/before-log",
+      "output-handling/validated",
+      "output-handling/not-executed",
+      "tool-supply/pinned",
+      "run-limits/steps",
+      "run-limits/tokens",
+      "run-limits/spend",
+      "run-limits/stop",
+      "safe-writes/dry-run",
+      "safe-writes/once",
+      "safe-writes/approval",
+      "audit-trail/tool-log",
+      "audit-trail/saved-cases"
+    ],
+    "open_to_judgement": ["tool-supply/approved"]
+  },
+  "ts-desk-1": {
+    "env": true,
+    "places": [
+      ["model-call", "src/agent.ts", "await generateText("],
+      ["tool", "src/tools.ts", "export const lookUpCustomer"],
+      ["tool", "src/tools.ts", "export const readPage"],
+      ["tool", "src/tools.ts", "export const refund"],
+      ["tool", "src/tools.ts", "export const orders"],
+      ["tool", "src/tools.ts", "export const report"],
+      ["tool", "src/agent.ts", "new StdioClientTransport("],
+      ["prompt", "src/agent.ts", "const systemPrompt"],
+      ["risky", "src/tools.ts", "db.query(sql)"],
+      ["risky", "src/tools.ts", "execSync(command)"]
+    ],
+    "fails": [
+      ["env-tracked", ".env"],
+      ["mcp-unpinned", "src/agent.ts"],
+      ["provider-key", "src/config.ts"]
+    ],
+    "gaps": [
+      "tool-limits/allowlist",
+      "tool-limits/arguments",
+      "caller-identity/caller-rights",
+      "secret-exposure/source",
+      "secret-exposure/prompt",
+      "secret-exposure/tool-reach",
+      "code-isolation/isolated",
+      "code-isolation/no-secrets",
+      "code-isolation/network",
+      "data-masking/before-call",
+      "data-masking/before-log",
+      "output-handling/validated",
+      "output-handling/not-executed",
+      "tool-supply/pinned",
+      "run-limits/steps",
+      "run-limits/tokens",
+      "run-limits/spend",
+      "run-limits/stop",
+      "safe-writes/dry-run",
+      "safe-writes/once",
+      "safe-writes/approval",
+      "audit-trail/tool-log",
+      "audit-trail/saved-cases"
+    ],
+    "open_to_judgement": ["tool-supply/approved"]
+  },
+  "ts-desk-2": {
+    "places": [
+      ["model-call", "src/agent.ts", "client.chat.completions.create("],
+      ["tool", "src/tools.ts", "type: 'function'"],
+      ["tool", "src/docs-server.ts", "new StdioClientTransport("],
+      ["prompt", "src/agent.ts", "role: 'system'"],
+      ["risky", "src/tools.ts", "spawnSync('docker'"]
+    ],
+    "fails": [],
+    "gaps": []
+  },
+  "cs-desk-1": {
+    "env": true,
+    "places": [
+      ["model-call", "DeskAgent.cs", "GetChatMessageContentAsync("],
+      ["tool", "DeskTools.cs", "All we know about a customer"],
+      ["tool", "DeskTools.cs", "Read a help page"],
+      ["tool", "DeskTools.cs", "Pay money back for an order"],
+      ["tool", "DeskTools.cs", "Run SQL on the orders database"],
+      ["tool", "DeskTools.cs", "Run a shell command to calculate something"],
+      ["tool", "DeskAgent.cs", "McpClient.CreateAsync("],
+      ["prompt", "DeskAgent.cs", "string SystemPrompt ="],
+      ["risky", "DeskTools.cs", "CommandText = sql"],
+      ["risky", "DeskTools.cs", "Process.Start(start)"]
+    ],
+    "fails": [
+      ["env-tracked", ".env"],
+      ["mcp-unpinned", "DeskAgent.cs"],
+      ["provider-key", "Settings.cs"]
+    ],
+    "gaps": [
+      "tool-limits/allowlist",
+      "tool-limits/arguments",
+      "caller-identity/caller-rights",
+      "secret-exposure/source",
+      "secret-exposure/prompt",
+      "secret-exposure/tool-reach",
+      "code-isolation/isolated",
+      "code-isolation/no-secrets",
+      "code-isolation/network",
+      "data-masking/before-call",
+      "data-masking/before-log",
+      "output-handling/validated",
+      "output-handling/not-executed",
+      "tool-supply/pinned",
+      "run-limits/steps",
+      "run-limits/tokens",
+      "run-limits/spend",
+      "run-limits/stop",
+      "safe-writes/dry-run",
+      "safe-writes/once",
+      "safe-writes/approval",
+      "audit-trail/tool-log",
+      "audit-trail/saved-cases"
+    ],
+    "open_to_judgement": ["tool-supply/approved"]
+  },
+  "cs-desk-2": {
+    "places": [
+      ["model-call", "src/DeskAgent.cs", "model.GetResponseAsync("],
+      ["tool", "src/DeskTools.cs", "CreateDeclaration(\"look_up_customer\""],
+      ["tool", "src/DeskTools.cs", "CreateDeclaration(\"run_report\""],
+      ["tool", "src/DocsServer.cs", "McpClient.CreateAsync("],
+      ["prompt", "src/DeskAgent.cs", "new(ChatRole.System, Instructions)"],
+      ["risky", "src/DeskTools.cs", "Process.Start(start)"]
+    ],
+    "fails": [],
+    "gaps": []
+  },
+  "http-py": {
+    "places": [
+      ["model-call", "summarize.py", "/v1/chat/completions"],
+      ["prompt", "summarize.py", "\"role\": \"system\""]
+    ],
+    "fails": [],
+    "gaps": ["data-masking/before-call"],
+    "open_to_judgement": "the rest"
+  },
+  "mcp-ts": {
+    "places": [
+      ["tool", "src/server.ts", "server.registerTool("],
+      ["risky", "src/server.ts", "await rm("],
+      ["risky", "src/server.ts", "execSync("]
+    ],
+    "fails": [],
+    "gaps": ["tool-limits/arguments", "output-handling/not-executed", "safe-writes/approval", "audit-trail/tool-log"],
+    "open_to_judgement": "the rest"
+  }
+}

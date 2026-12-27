@@ -22,7 +22,7 @@ runs automatically (hooks), what code is pulled in (MCP servers, plugins), and w
 file. Run each from the repo root, report **PASS** or **FLAG**, investigate every FLAG.
 
 This audits **how the agent is allowed to act**. For the security of the code/infra you ship, use
-**web-security-audit**.
+**web-security-audit**. For an app or agent you build that calls a model, use **llm-security-audit**.
 
 ## When to use
 

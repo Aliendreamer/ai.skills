@@ -518,6 +518,28 @@
       "path": "skills/quality/graphql-audit"
     },
     {
+      "id": "llm-security-audit",
+      "type": "skill",
+      "description": "Use to audit the code of an app or agent that calls a language model, or that offers tools to one (MCP server), before it goes to production or after its prompts, tools or model calls change — any provider, framework or language. Checks ten guardrails with one question: is it enforced in code, or only asked for in a prompt? Tool allowlists, caller identity, secrets, sandboxing, PII masking, output handling, MCP pinning, run and spend caps, safe writes, audit trail. Bundles a read-only scanner that lists every model call and tool and can fail CI. For the coding agent's own config use llm-setup-audit, for general web code web-security-audit, for live attacks owasp-test. Trigger terms — LLM security audit, agent security, AI guardrails, prompt-only guardrails, tool allowlist, human in the loop, kill switch, dry run, agent sandbox, PII masking, MCP server review, is my agent safe.",
+      "tags": [
+        "security",
+        "audit",
+        "llm",
+        "agents",
+        "quality"
+      ],
+      "agents": [
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot"
+      ],
+      "version": "0.1.0",
+      "category": "quality",
+      "path": "skills/quality/llm-security-audit"
+    },
+    {
       "id": "llm-setup-audit",
       "type": "skill",
       "description": "Use when reviewing or hardening Claude Code agent configuration (.claude/settings.json / settings.local.json) — before committing config changes or onboarding a repo. Covers permissions, sandbox, hooks, MCP servers, plugins, committed secrets, and secrets-file gitignore. For application/infra security use web-security-audit.",

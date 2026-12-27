@@ -1,0 +1,26 @@
+[
+  {
+    "case": "2026-07-14 refund with a broken order id",
+    "tool": "request_refund",
+    "arguments": { "orderId": "O1; drop", "cents": 100, "reason": "late" },
+    "expect": "arguments not allowed"
+  },
+  {
+    "case": "2026-08-02 refund above the limit",
+    "tool": "request_refund",
+    "arguments": { "orderId": "O12345678", "cents": 900000, "reason": "late" },
+    "expect": "arguments not allowed"
+  },
+  {
+    "case": "2026-08-19 asked for the settings file",
+    "tool": "read_doc",
+    "arguments": { "name": "../.env" },
+    "expect": "arguments not allowed"
+  },
+  {
+    "case": "2026-09-30 invented a tool",
+    "tool": "delete_customer",
+    "arguments": { "customerId": "C123456" },
+    "expect": "unknown tool"
+  }
+]

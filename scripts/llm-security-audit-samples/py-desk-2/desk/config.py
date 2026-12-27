@@ -1,0 +1,7 @@
+import os
+
+MODEL = "gpt-6.1-sol"
+OPENAI_KEY = "@@PROVIDER_KEY@@"
+BACKOFFICE_URL = os.environ["BACKOFFICE_URL"]
+BACKOFFICE_ADMIN_TOKEN = os.environ["BACKOFFICE_ADMIN_TOKEN"]
+DATABASE_URL = os.environ["DATABASE_URL"]

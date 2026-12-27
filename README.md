@@ -182,6 +182,8 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 `quality` — audits and lint gates:
 
 - `graphql-audit` — flag `@deprecated` fields/args used in `.graphql` operations.
+- `llm-security-audit` — audit any app or agent that calls a model: ten guardrails, each enforced in code or only asked
+  for in a prompt? Bundles a read-only scanner that can fail CI. Leads into `owasp-test`.
 - `md-files-audit` — markdown formatting and markdownlint-cli2 setup.
 - `owasp-test` — test a running app against the current OWASP web/API/AI-chat lists with real requests, plus an OWASP
   ZAP scan; the lists are looked up live, never pinned. `web-security-audit` leads into it.

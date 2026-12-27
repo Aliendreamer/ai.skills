@@ -25,7 +25,8 @@ easy to reintroduce in a single edit (a wildcard CORS, a token in `localStorage`
 redirect).
 
 This skill audits the **code and infra you ship**. To audit the **agent's own setup** (`.claude/settings.json` — Bash
-permissions, sandbox, hooks), use **llm-setup-audit**.
+permissions, sandbox, hooks), use **llm-setup-audit**. If the app calls a language model or offers it tools, also run
+**llm-security-audit**, which checks that code, not a prompt, enforces its limits.
 
 ## When to use
 
