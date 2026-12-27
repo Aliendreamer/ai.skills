@@ -13,7 +13,7 @@ import re
 from bisect import bisect_left
 from collections import namedtuple
 
-from rules import Finding, line_of, line_text, mask, without_comments
+from rules import Finding, line_of, mask, shown_line, without_comments
 
 Signature = namedtuple("Signature", "kind name pattern needs near_model", defaults=(None, False))
 
@@ -29,7 +29,7 @@ CHECKS = {
 }
 
 WORD = r"\w{0,60}?"
-GENERICS = r"\s*(?:<[^()]{1,200}?>)?\s*\(\s*"
+GENERICS = r"\s*(?:<[^()]{1,200}?>\s*)?\(\s*"  # two repeats of the same thing in a row would take hours on a long gap
 
 
 def method(*names):
@@ -256,7 +256,7 @@ COMPILED_RISKY = {language: [(name, re.compile(pattern)) for name, pattern in sp
 
 
 def make(file, text, kind, rule, line, checks):
-    return Finding("LEAD", rule, kind, file.path, line, mask(line_text(text, line))[:200], checks)
+    return Finding("LEAD", rule, kind, file.path, line, shown_line(text, line), checks)
 
 
 def near(pattern, text, match, distance):

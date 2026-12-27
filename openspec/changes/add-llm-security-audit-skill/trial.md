@@ -103,6 +103,17 @@ the second server of a shown example, too far from the word "example" to be reco
 The two runs marked "last" used the version after these fixes. Only a line break in the text changed since. The agent on
 the good C# app also saw the bad one by accident, which it reported, so that run was not fully blind.
 
+After the first commit, an automatic security review found six more problems, all confirmed and fixed:
+
+- Three kinds of hostile lines still hung the scan. Two were reported. A search with about 7,000 generated inputs, after a
+  larger one that showed the third, now finds only time that grows in step with the file size.
+- An unpinned MCP server passed if its name ended like a file (`chart.js`), if it came from a web address, or if it was
+  the second package of a command.
+- `--ask-for-approval never` turned a switched-off sandbox into a `LEAD`, because "never" was read as forbidding it.
+- Values of `api-key` headers and `Bearer` tokens were printed.
+
+The results on the real repositories did not change.
+
 What this does not show:
 
 - The samples are small, and their author also wrote the skill. A real app is harder to audit completely.

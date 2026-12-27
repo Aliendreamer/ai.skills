@@ -304,10 +304,15 @@ class Rules(unittest.TestCase):
         for text, secret in ((f"uvx --from git+https://{token}@github.com/x/y", token), (f"token is {token}", token),
                              ('AzureOpenAI(api_key="0123456789abcdef0123456789abcdef")', "0123456789abcdef"),
                              ("connect('postgres://admin:hunter2@db/x')", "hunter2"),
-                             ("'Server=x;Password=hunter2;'", "hunter2"), ('{"client_secret": "hunter2x"}', "hunter2x")):
+                             ("'Server=x;Password=hunter2;'", "hunter2"),
+                             ('headers={"api-key": "0123456789abcdef"}', "0123456789abcdef"),
+                             ('{"x-api-key": "0123456789abcdef"}', "0123456789abcdef"),
+                             ('curl -H "Authorization: Bearer abc.def-123456"', "abc.def-123456"),
+                             ("'Authorization': 'Basic dXNlcjpodW50ZXIy'", "dXNlcjpodW50ZXIy"), ('{"client_secret": "hunter2x"}', "hunter2x")):
             with self.subTest(text[:20]):
                 self.assertNotIn(secret, mask(text))
-        for text in ("api_key=settings.key", "max_tokens=1500", 'model="gpt-4"', "password=os.environ['X']", "f(token)"):
+        for text in ("api_key=settings.key", "max_tokens=1500", 'model="gpt-4"', "password=os.environ['X']", "f(token)",
+                     'f"Bearer {token}"', "`Bearer ${token}`"):
             self.assertEqual(mask(text), text)
 
     def test_reason_is_masked(self):
@@ -363,13 +368,30 @@ class Rules(unittest.TestCase):
         image = "img@sha256:" + "a" * 64
         for line in (f"docker run --gpus all {image}", f"docker run --shm-size 1g --group-add x -h y {image}",
                      "npx --registry https://r.test @acme/docs@1.2.3", "uvx --default-index https://r.test pkg==1.2.3",
-                     "uvx --env-file .env --with-requirements r.txt pkg==1.2.3", "npx github:a/b#" + "a" * 40):
+                     "uvx --env-file .env --index-strategy x pkg==1.2.3", "npx github:a/b#" + "a" * 40):
             with self.subTest(line):
                 self.assertEqual(self.server(*line.split()), [])
         self.assertEqual(self.server("docker", "run", "--gpus", "all", "img"), ["FAIL"])
         self.assertEqual(self.server("docker", "run", "-it", "--rm", "img"), ["FAIL"])
         for line in ("pnpx pkg", "bun x pkg", "docker container run img"):
             self.assertEqual(self.server(*line.split()), ["FAIL"], line)
+
+    def test_mcp_package_that_only_looks_like_a_file(self):
+        for line in ("npx -y chart.js", "npx -y https://x.test/pkg.tgz", "npx -y @scope/tool.ts", "npx tsx https://x.test/a.ts",
+                     "uvx --from https://x.test/pkg.whl srv"):
+            with self.subTest(line):
+                self.assertEqual(self.server(*line.split()), ["FAIL"])
+        self.assertEqual(self.server("npx", "-y", "file:../server"), [])
+
+    def test_mcp_every_package_counts(self):
+        for line in ("npx -p a@1.2.3 -p b tool", "npx --package=a@1.2.3 --package=b tool", "uvx --with evil pkg==1.2.3",
+                     "uvx --with a==1.0,evil pkg==1.2.3", "uvx --from pkg==1.2.3 --with evil srv", "npx -p b -c tool"):
+            with self.subTest(line):
+                self.assertEqual(self.server(*line.split()), ["FAIL"])
+        for line in ("npx -p a@1.2.3 -p b@1.2.3 tool", "uvx --with a==1.0,b==2.0 --from pkg==1.2.3 srv"):
+            with self.subTest(line):
+                self.assertEqual(self.server(*line.split()), [])
+        self.assertEqual(self.server("uvx", "--with-requirements", "r.txt", "pkg==1.2.3"), ["LEAD"])
 
     def test_mcp_unknown_option_is_a_lead(self):
         self.assertEqual(self.server("npx", "--brand-new", "value", "pkg@1.2.3"), ["LEAD"])
@@ -447,6 +469,16 @@ class Rules(unittest.TestCase):
                            ("d.ts", "const BLOCKED_CLAUDE_FLAGS = ['--dangerously-skip-permissions']")):
             with self.subTest(text):
                 self.assertEqual(self.rules(text, path), [("LEAD", "sandbox-off", 1)])
+
+    def test_words_that_forbid_nothing(self):
+        for path, text in (("a.sh", "codex exec --sandbox danger-full-access --ask-for-approval never"),
+                           ("b.sh", "codex -a never --sandbox danger-full-access"),
+                           ("c.toml", 'approval_policy = "never"\nsandbox_mode = "danger-full-access"'),
+                           ("d.sh", 'claude -p "fix the blocked build, never stop" --dangerously-skip-permissions'),
+                           ("e.py", 'run(["codex", "--ask-for-approval", "never", "--sandbox", "danger-full-access"])')):
+            with self.subTest(text):
+                self.assertEqual([level for level, _, _ in self.rules(text, path)], ["FAIL"])
+        self.assertEqual(self.rules('echo "claude --dangerously-skip-permissions is not allowed"', "a.sh"), [("LEAD", "sandbox-off", 1)])
 
     def test_flag_in_any_comment_is_ignored(self):
         for path, text in (("a.py", "x = 1  # never claude --dangerously-skip-permissions"),
@@ -925,6 +957,10 @@ class Scan(RepoCase):
             "models.py": "/model/" * (size // 7), "sql.ts": "import 'openai'\n" + ".query(`" * (size // 8),
             "json.json": '{"mcpServers":' * 60_000, "generic.cs": "a.GetResponseAsync<" * (size // 19),
             "keys.py": "api_key='" * (size // 9), "urls.py": "https://a:" * (size // 10), "spaces.py": "x." + " " * size + "y",
+            "regex.ts": "=/[" * (size // 3), "gap.cs": "a.GetResponseAsync" + " " * size, "gap.py": "a.chat.completions.create" + "\n" * size,
+            "escapes.ts": '"' + '\\"' * (size // 2), "escapes.json": '"' + '\\"' * (size // 2), "hashes.sh": "x" + " #" * (size // 2) + "'",
+            "generics.ts": "import 'ai'\ntool" + "<a>" * (size // 3), "secrets.py": "token=" * (size // 6), "bearer.py": "Bearer " * (size // 7),
+            "many-keys.json": "AIzask-proj-" * (size // 12), "many-calls.py": "import openai\n" + "a.chat.completions.create(b);" * (size // 28),
         }
         for name, text in files.items():
             with self.subTest(name):

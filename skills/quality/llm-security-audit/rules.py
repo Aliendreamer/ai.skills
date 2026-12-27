@@ -60,8 +60,9 @@ PLACEHOLDER = re.compile(r"your|example|placeholder|dummy|fake|test|xxxx|1234567
 OTHER_SECRETS = (  # not a failure, but not for the output either
     re.compile(r"(?P<keep>://)[^\s/@\"'<>]{1,300}(?=@)"),
     re.compile(r"(?P<keep>\bgh[opsur]_|\bgithub_pat_|\bglpat-|\bnpm_|\bxox[abeprs]-|\bAKIA|\beyJ)[\w.-]{12,}"),
-    re.compile(r"""(?P<keep>(?:api_?key|access_?key|account_?key|secret|secret_?key|token|password|passwd|pwd)["']?\s{0,5}"""
+    re.compile(r"""(?P<keep>(?:(?:api|access|account|secret)[-_]?key|secret|token|password|passwd|pwd|authorization)["']?\s{0,5}"""
                r"""(?:[:=]|=>)\s{0,5}["'])[^"'\n…]{6,}(?=["'])""", re.IGNORECASE),
+    re.compile(r"(?P<keep>\b(?:Bearer|Basic)\s{1,5})[\w.~+/=-]{8,}"),
     re.compile(r"(?P<keep>(?:password|pwd|account_?key|access_?key)=)(?![\w.]{1,80}[.(\[])[^\s;\"'(),{}$]{4,}", re.IGNORECASE),
 )
 FIREBASE = re.compile(r"firebase|authDomain|mobilesdk", re.IGNORECASE)
@@ -73,6 +74,12 @@ def mask(text):
     for pattern in OTHER_SECRETS:
         text = pattern.sub(lambda match: match["keep"] + "…", text)
     return text
+
+
+@lru_cache(maxsize=256)
+def shown_line(text, line):
+    """A line as it is printed. One long line can hold thousands of findings, so it is masked only once."""
+    return mask(line_text(text, line))[:200]
 
 
 def is_random(body):
@@ -93,7 +100,7 @@ def provider_keys(text):
 # --- MCP servers -----------------------------------------------------------------------------------------------------
 
 NPX_VALUES = "--registry --cache --prefix --userconfig --loglevel -w --workspace"
-UVX_VALUES = ("--python -p --with --with-requirements --with-editable --index-url -i --index --default-index --extra-index-url "
+UVX_VALUES = ("--python -p --with-requirements --with-editable --index-url -i --index --default-index --extra-index-url "
               "--find-links -f --env-file --constraints -c --overrides --cache-dir --directory --project --config-file "
               "--index-strategy --keyring-provider --link-mode --resolution --prerelease --exclude-newer --python-preference "
               "--color --refresh-package --upgrade-package -P")
@@ -130,7 +137,8 @@ EXACT = {
     "python": re.compile(r"^[^=@]+(\[[^\]]*\])?(==|@)\d+(\.\w+)+$|^git\+.*@[0-9a-f]{40}\b"),
     "image": re.compile(r"@sha256:[0-9a-f]{64}$|^(.*/)?[^/:]+:(?!latest$)[\w.-]+$"),
 }
-LOCAL = re.compile(r"^(\.{1,2}$|\.{0,2}/|~|[A-Za-z]:[\\/])|\.(tgz|whl|js|mjs|ts|py)$")
+LOCAL = re.compile(r"^(?:\.{1,2}$|\.{0,2}/|~|[A-Za-z]:[\\/]|file:)")  # `chart.js` is a package, `./chart.js` is a file
+SCRIPT = re.compile(r"^(?!.*://).*\.(?:[cm]?[jt]sx?|py)$")
 
 
 def unpinned_package(words):
@@ -142,37 +150,49 @@ def unpinned_package(words):
         return None
     words[0] = re.sub(r"\.(cmd|exe)$", "", re.split(r"[\\/]", words[0])[-1])
     for start, with_value, names_package, family in RUNNERS:
-        if tuple(words[:len(start)]) != start:
-            continue
-        rest = iter(words[len(start):])
-        for word in rest:
-            option, _, value = word.partition("=")
-            if word in INSTALLED and family == "npm":
-                return None
-            if option in names_package.split():
-                package = value or next(rest, "")
-            elif word.startswith("-"):
-                if word in with_value.split():
-                    next(rest, None)
-                elif not value and word not in SWITCHES and not (family == "image" and DOCKER_LETTERS.search(word)):
-                    # Whether the next word belongs to this option decides which word is the package.
-                    return "LEAD", f"can't tell, because of the option {word}"
-                continue
-            else:
-                package = word
-            unknown = not package or "$" in package or "{" in package
-            if unknown or LOCAL.search(package) or EXACT[family].search(package):
-                return None
-            own_script = package in SCRIPT_RUNNERS and any(LOCAL.search(argument) for argument in rest)
-            return None if own_script else ("FAIL", package)
+        if tuple(words[:len(start)]) == start:
+            return judge(words[len(start):], with_value.split(), names_package.split(), family)
     return None
+
+
+def judge(words, with_value, names_package, family):
+    """Every package a runner installs has to be pinned, not only the one it starts."""
+    main, extra, doubt = [], [], None
+    rest = iter(words)
+    for word in rest:
+        option, _, value = word.partition("=")
+        if word in INSTALLED and family == "npm":
+            return None
+        if option in names_package:
+            main.append(value or next(rest, ""))
+        elif option == "--with" and family == "python":
+            extra += (value or next(rest, "")).split(",")
+        elif word.startswith("-"):
+            if option == "--with-requirements":
+                doubt = "can't tell, because the packages are in a requirements file"
+            if word in with_value:
+                next(rest, None)
+            elif not value and word not in SWITCHES and not (family == "image" and DOCKER_LETTERS.search(word)):
+                # Whether the next word belongs to this option decides which word is the package.
+                doubt = f"can't tell, because of the option {word}"
+                break
+        else:
+            own_script = word in SCRIPT_RUNNERS and any(LOCAL.search(w) or SCRIPT.search(w) for w in rest)
+            if not main and not own_script:  # after `--package x` the first word is only the command to run
+                main.append(word)
+            break
+    for package in main + extra:
+        unknown = not package or "$" in package or "{" in package
+        if not (unknown or LOCAL.search(package) or EXACT[family].search(package)):
+            return "FAIL", package
+    return ("LEAD", doubt) if doubt else None
 
 
 def plain_json(text):
     """JSON with comments and trailing commas blanked out, so every offset stays the same."""
-    token = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?(?:\*/|\Z)', re.DOTALL)
+    token = re.compile(r'"(?:\\.|[^"\\\n])*(?:"|(?=\n)|\\?\Z)|//[^\n]*|/\*.*?(?:\*/|\Z)', re.DOTALL)
     text = token.sub(lambda m: m[0] if m[0][0] == '"' else re.sub(r"[^\n]", " ", m[0]), text)
-    comma = re.compile(r'"(?:\\.|[^"\\\n])*"|,(?=\s*[}\]])')
+    comma = re.compile(r'"(?:\\.|[^"\\\n])*(?:"|(?=\n)|\\?\Z)|,(?=\s*[}\]])')
     return comma.sub(lambda m: m[0] if m[0][0] == '"' else " ", text)
 
 
@@ -254,27 +274,36 @@ FORBIDS = re.compile(r"\braise\b|\bthrow\b|\bassert|not allowed|never|den(?:y|ie
                      re.IGNORECASE)
 
 
-def switched_off(code):
+SHELL = re.compile(r"\.(?:sh|bash|zsh|fish|ps1|bat|cmd)$|(?:^|/)(?:Dockerfile[^/]*|Makefile)$")
+ONLY_PRINTS = re.compile(r"\b(?:echo|printf|grep|die|Write-\w+)\b")
+# `never` here means that nobody is asked, which makes it worse.
+NEVER_ASK = re.compile(r"""(?:--ask-for-approval|(?<![\w-])-a|\bapproval_?policy)["',\s=:]{1,9}never\b""", re.IGNORECASE)
+
+
+def switched_off(code, path):
     """(level, line). A flag in a command or a setting fails. One that is only mentioned, such as in a deny list, is a lead."""
+    # In a shell script the words around a flag are often the task for the agent, so only a line that prints it counts.
+    forbids = ONLY_PRINTS if SHELL.search(path) else FORBIDS
     for match in SANDBOX_OFF.finditer(code):
         line = line_of(code, match.start())
         before = max(line_starts(code)[max(0, line - 2)], match.start() - 500)  # this line and the one before
-        nearby = code[before:match.end()] + code[match.end():match.end() + 200].split("\n")[0]
+        nearby = NEVER_ASK.sub("", code[before:match.end()] + code[match.end():match.end() + 200].split("\n")[0])
         used = match["setting"] or CODING_AGENT.search(code[max(0, match.start() - 300):match.end()])
-        yield "FAIL" if used and not FORBIDS.search(nearby) else "LEAD", line
+        yield "FAIL" if used and not forbids.search(nearby) else "LEAD", line
 
 
 # --- Comments --------------------------------------------------------------------------------------------------------
 
 COMMENT_LINE = re.compile(r"^[ \t]*(?:#|//|/\*|\*[ /]|<!--)[^\n]*", re.MULTILINE)
-HASH_COMMENT = re.compile(r"""^[ \t]*#[^\n]*|(?<=[ \t])#[^\n"'`]*$""", re.MULTILINE)
+HASH_COMMENT = re.compile(r"""^[ \t]*#[^\n]*|(?<=[ \t])#[^\n"'`]{0,300}$""", re.MULTILINE)
 # Strings and regular expressions are matched too, so that a `//` or a quote inside them starts nothing. What is never
-# closed runs to the end and is kept.
-STRINGS = r""""(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
+# closed runs to the end, of its line for a simple string, and is kept. Otherwise each quote in it would start a new
+# search, which takes hours on a long line.
+STRINGS = r""""(?:\\.|[^"\\\n])*(?:"|(?=\n)|\\?\Z)|'(?:\\.|[^'\\\n])*(?:'|(?=\n)|\\?\Z)"""
 COMMENT = r"(?P<comment>//[^\n]*|/\*.*?(?:\*/|\Z)|<!--.*?(?:-->|\Z)|@\*.*?(?:\*@|\Z))"
 TOKENS = {
     "typescript": re.compile(COMMENT + "|" + STRINGS + r"|`(?:\\.|[^`\\])*(?:`|\Z)"
-                             r"|[(,=:\[!&|?{;][ \t]*/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/", re.DOTALL),
+                             r"|[(,=:\[!&|?{;][ \t]*/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n]){0,100}\]|[^/\\\n\[]){1,300}/", re.DOTALL),
     "csharp": re.compile(COMMENT + r'|"{3}.*?(?:"{3}|\Z)|\$?@\$?"(?:""|[^"])*(?:"|\Z)|' + STRINGS, re.DOTALL),
 }
 CLOSED = ("*/", "-->", "*@")
@@ -341,13 +370,13 @@ def failures(file, text):
     code = without_comments(file, text)
     for line, level, package in unpinned_servers(code, file.path):
         found.append((level, "mcp-unpinned", line, f"MCP server package without an exact version: {package}"))
-    for level, line in switched_off(code):
+    for level, line in switched_off(code, file.path):
         found.append((level, "sandbox-off", line, None))
     findings = {}
     for level, rule, line, note in found:
         if rule != "provider-key" and (file.kind == "agent-config" or in_tests(file.path)):
             level = "LEAD"
-        note = mask(note or line_text(text, line))[:200]
+        note = mask(note)[:200] if note else shown_line(text, line)
         if file.kind == "agent-config" and level == "LEAD":
             note += " (config of a coding agent, see llm-setup-audit)"
         finding = Finding(level, rule, "rule", file.path, line, note, CHECKS[rule])
