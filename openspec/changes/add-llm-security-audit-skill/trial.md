@@ -112,6 +112,9 @@ After the first commit, an automatic security review found six more problems, al
 - `--ask-for-approval never` turned a switched-off sandbox into a `LEAD`, because "never" was read as forbidding it.
 - Values of `api-key` headers and `Bearer` tokens were printed.
 
+A second review of those fixes found two more, also fixed: an `echo` near a command excused a switched-off sandbox in shell
+scripts, and header values without quotes of their own were printed.
+
 The results on the real repositories did not change.
 
 What this does not show:

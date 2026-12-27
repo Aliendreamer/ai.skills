@@ -63,6 +63,11 @@ OTHER_SECRETS = (  # not a failure, but not for the output either
     re.compile(r"""(?P<keep>(?:(?:api|access|account|secret)[-_]?key|secret|token|password|passwd|pwd|authorization)["']?\s{0,5}"""
                r"""(?:[:=]|=>)\s{0,5}["'])[^"'\n…]{6,}(?=["'])""", re.IGNORECASE),
     re.compile(r"(?P<keep>\b(?:Bearer|Basic)\s{1,5})[\w.~+/=-]{8,}"),
+    re.compile(r"(?P<keep>\bbearer\s{1,5})(?=[\w.~+/=-]{0,200}\d)[\w.~+/=-]{8,}", re.IGNORECASE),
+    re.compile(r"""(?P<keep>\bauthorization["']?\s{0,5}[:=]\s{0,5}["']?(?:[\w-]{1,20}\s{1,5})?)[\w.~+/=-]{8,}""", re.IGNORECASE),
+    # Without quotes it may be a name such as `settings.key`, so it needs a digit.
+    re.compile(r"(?P<keep>(?:api|access|account|secret)[-_]?key\s{0,5}:\s{0,5})(?![\w.]{1,80}[(\[]|[A-Za-z_]\w{0,80}\.[A-Za-z_])"
+               r"(?=[\w.~+/=-]{0,200}\d)[\w.~+/=-]{8,}", re.IGNORECASE),
     re.compile(r"(?P<keep>(?:password|pwd|account_?key|access_?key)=)(?![\w.]{1,80}[.(\[])[^\s;\"'(),{}$]{4,}", re.IGNORECASE),
 )
 FIREBASE = re.compile(r"firebase|authDomain|mobilesdk", re.IGNORECASE)
@@ -275,21 +280,59 @@ FORBIDS = re.compile(r"\braise\b|\bthrow\b|\bassert|not allowed|never|den(?:y|ie
 
 
 SHELL = re.compile(r"\.(?:sh|bash|zsh|fish|ps1|bat|cmd)$|(?:^|/)(?:Dockerfile[^/]*|Makefile)$")
-ONLY_PRINTS = re.compile(r"\b(?:echo|printf|grep|die|Write-\w+)\b")
+SHELL_TOKEN = re.compile(r"""\\[\s\S]|\$\(|[<>]&|&>|["'`;|&\n()]""")
+ONLY_PRINTS = re.compile(r"(?:[ \t]|\\\n)*(?:(?:RUN|if|elif|then|else|do|while|until|[!@{]|>&2)(?:[ \t]|\\\n)*)*"
+                         r"(?:echo|printf|e?grep|die|Write-\w+)\b")
 # `never` here means that nobody is asked, which makes it worse.
 NEVER_ASK = re.compile(r"""(?:--ask-for-approval|(?<![\w-])-a|\bapproval_?policy)["',\s=:]{1,9}never\b""", re.IGNORECASE)
 
 
+def shell_commands(code):
+    """(starts, prints): where each command of a shell script starts, and whether it only prints its arguments."""
+    starts, prints, quote, outer = [0], [bool(ONLY_PRINTS.match(code))], None, []
+
+    def begin(offset, value=None):
+        starts.append(offset)
+        prints.append(bool(ONLY_PRINTS.match(code, offset)) if value is None else value)
+
+    for match in SHELL_TOKEN.finditer(code):
+        token = match[0]
+        if token == "\n":  # a string over several lines counts as code, which is the safe side
+            quote, outer = None, []
+            begin(match.end())
+        elif quote == "'":
+            if token in ("'", "\\'"):
+                quote = None
+        elif token == '"':
+            quote = None if quote else '"'
+        elif token == "'" and not quote:
+            quote = "'"
+        elif (token == ")" and not quote or token == "`") and outer and outer[-1][0] == token:
+            _, quote, value = outer.pop()
+            begin(match.end(), value)
+        elif token in ("$(", "`") or token == "(" and not quote:  # runs, even inside the text of an echo
+            outer.append(("`" if token == "`" else ")", quote, prints[-1]))
+            quote = None
+            begin(match.end())
+        elif token in (";", "|", "&", ")") and not quote:
+            begin(match.end())
+    return starts, prints
+
+
 def switched_off(code, path):
     """(level, line). A flag in a command or a setting fails. One that is only mentioned, such as in a deny list, is a lead."""
-    # In a shell script the words around a flag are often the task for the agent, so only a line that prints it counts.
-    forbids = ONLY_PRINTS if SHELL.search(path) else FORBIDS
+    # In a shell script the words around a flag are often the task for the agent, so only a command that prints it counts.
+    starts, prints = shell_commands(code) if SHELL.search(path) else (None, None)
     for match in SANDBOX_OFF.finditer(code):
         line = line_of(code, match.start())
-        before = max(line_starts(code)[max(0, line - 2)], match.start() - 500)  # this line and the one before
-        nearby = NEVER_ASK.sub("", code[before:match.end()] + code[match.end():match.end() + 200].split("\n")[0])
+        if starts:
+            mentioned = prints[bisect_right(starts, match.start()) - 1]
+        else:
+            before = max(line_starts(code)[max(0, line - 2)], match.start() - 500)  # this line and the one before
+            nearby = code[before:match.end()] + code[match.end():match.end() + 200].split("\n")[0]
+            mentioned = FORBIDS.search(NEVER_ASK.sub("", nearby))
         used = match["setting"] or CODING_AGENT.search(code[max(0, match.start() - 300):match.end()])
-        yield "FAIL" if used and not forbids.search(nearby) else "LEAD", line
+        yield "FAIL" if used and not mentioned else "LEAD", line
 
 
 # --- Comments --------------------------------------------------------------------------------------------------------

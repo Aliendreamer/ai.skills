@@ -308,10 +308,16 @@ class Rules(unittest.TestCase):
                              ('headers={"api-key": "0123456789abcdef"}', "0123456789abcdef"),
                              ('{"x-api-key": "0123456789abcdef"}', "0123456789abcdef"),
                              ('curl -H "Authorization: Bearer abc.def-123456"', "abc.def-123456"),
-                             ("'Authorization': 'Basic dXNlcjpodW50ZXIy'", "dXNlcjpodW50ZXIy"), ('{"client_secret": "hunter2x"}', "hunter2x")):
+                             ("'Authorization': 'Basic dXNlcjpodW50ZXIy'", "dXNlcjpodW50ZXIy"),
+                             ('curl -H "api-key: 0123456789abcdef"', "0123456789abcdef"),
+                             ("curl -H 'X-Api-Key:0123456789abcdef'", "0123456789abcdef"),
+                             ("api_key: 0123456789abcdef", "0123456789abcdef"),
+                             ('-H "authorization: bearer abc.def-123456"', "abc.def-123456"),
+                             ('-H "Authorization: token 0123456789abcdef"', "0123456789abcdef"), ('{"client_secret": "hunter2x"}', "hunter2x")):
             with self.subTest(text[:20]):
                 self.assertNotIn(secret, mask(text))
-        for text in ("api_key=settings.key", "max_tokens=1500", 'model="gpt-4"', "password=os.environ['X']", "f(token)",
+        for text in ("api_key=settings.key", "max_tokens=1500", 'model="gpt-4"', "password=os.environ['X']", "f(token)", '-H "api-key: $API_KEY"', "{ apiKey: settings.apiKey }",
+                     "{ apiKey: process.env.OPENAI_API_KEY }", "api_key: getenv('X')", "api_key: str", "basic authentication",
                      'f"Bearer {token}"', "`Bearer ${token}`"):
             self.assertEqual(mask(text), text)
 
@@ -479,6 +485,18 @@ class Rules(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual([level for level, _, _ in self.rules(text, path)], ["FAIL"])
         self.assertEqual(self.rules('echo "claude --dangerously-skip-permissions is not allowed"', "a.sh"), [("LEAD", "sandbox-off", 1)])
+
+    def test_a_printing_command_next_to_the_flag_does_not_excuse_it(self):
+        flag = "claude -p x --dangerously-skip-permissions"
+        for text in (f"echo start\n{flag}", f"echo fix it | {flag}", f"echo a && {flag}", f"echo a; {flag}", f"{flag} | grep done",
+                     f"{flag} || die failed", f"grep -q x f && {flag}", f'echo "a;b" | {flag}', f"RUN echo a && {flag}",
+                     f'echo "$({flag})"', f"echo `{flag}`"):
+            with self.subTest(text):
+                self.assertEqual([level for level, _, _ in self.rules(text, "a.sh")], ["FAIL"])
+        for text in (f'echo "a; {flag}"', f"  printf '%s' '{flag}'", f"if grep -q -- '{flag}' f; then", f'x || die "no | {flag}"',
+                     f'echo "never use" \\\n  "{flag}"', f'Write-Host "{flag}"', f"RUN echo '{flag}'"):
+            with self.subTest(text):
+                self.assertEqual([level for level, _, _ in self.rules(text, "a.sh")], ["LEAD"])
 
     def test_flag_in_any_comment_is_ignored(self):
         for path, text in (("a.py", "x = 1  # never claude --dangerously-skip-permissions"),
@@ -960,7 +978,8 @@ class Scan(RepoCase):
             "regex.ts": "=/[" * (size // 3), "gap.cs": "a.GetResponseAsync" + " " * size, "gap.py": "a.chat.completions.create" + "\n" * size,
             "escapes.ts": '"' + '\\"' * (size // 2), "escapes.json": '"' + '\\"' * (size // 2), "hashes.sh": "x" + " #" * (size // 2) + "'",
             "generics.ts": "import 'ai'\ntool" + "<a>" * (size // 3), "secrets.py": "token=" * (size // 6), "bearer.py": "Bearer " * (size // 7),
-            "many-keys.json": "AIzask-proj-" * (size // 12), "many-calls.py": "import openai\n" + "a.chat.completions.create(b);" * (size // 28),
+            "commands.sh": 'echo "$(' * (size // 8), "flags.sh": "echo a; claude --yolo " * (size // 22),
+            "headers.sh": "authorization: api-key: " * (size // 24), "many-keys.json": "AIzask-proj-" * (size // 12), "many-calls.py": "import openai\n" + "a.chat.completions.create(b);" * (size // 28),
         }
         for name, text in files.items():
             with self.subTest(name):
