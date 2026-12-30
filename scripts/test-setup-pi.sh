@@ -218,6 +218,14 @@ pi_installs() {
   cp -r "$tmp/install/skill" "$tmp/install/newer" && echo '# newer' >>"$tmp/install/newer/pi-plugins.txt"
   install bash "$tmp/install/newer/install_pi.sh" >/dev/null && cmp "$tmp/install/newer/pi-plugins.txt" "$dir/pi-plugins.txt" &&
     install bash "$tmp/install/skill/install_pi.sh" >/dev/null && cmp pi-plugins.txt "$dir/pi-plugins.txt" || { echo "       an unchanged list stays old"; return 1; }
+  # Started in a project: the programs run elsewhere, so that no settings that Pi left there (uv.toml, .npmrc) count.
+  mkdir -p "$tmp/install/project" && cp "$bin/uv" "$tmp/install/uv" && cp "$bin/npm" "$tmp/install/npm"
+  for name in uv npm; do printf '%s\n' '#!/bin/sh' "echo $name-in \"\$PWD\" no-config=\$UV_NO_CONFIG" >"$bin/$name"; done
+  out=$(cd "$tmp/install/project" && install "$dir/install_pi.sh") && [[ $(grep -cE '^(uv|npm)-in ' <<<"$out") -ge 4 && $out != *"-in $tmp/install/project"* ]] &&
+    ! grep '^uv-in' <<<"$out" | grep -qv 'no-config=1$' || { echo "       runs in the project: $out"; return 1; }
+  # A relative PI_DIR still counts from where you are.
+  out=$(cd "$tmp/install/project" && PI_DIR=../relative install bash "$tmp/install/skill/install_pi.sh" --prepare) && [[ -e $tmp/install/relative/pi.sh ]] || { echo "       a relative PI_DIR: $out"; return 1; }
+  mv "$tmp/install/uv" "$tmp/install/npm" "$bin/"
   # A plugin without a version would be left out.
   cp "$dir/pi-plugins.txt" "$tmp/install/list" && echo npm:some-plugin >>"$dir/pi-plugins.txt"
   out=$(install "$dir/install_pi.sh") && { echo "       a plugin without a version"; return 1; }
@@ -487,6 +495,35 @@ pi_is_closed_in() {
   # Neither the file nor a folder above it can be renamed, so the rule still matches at the next start.
   inside 'mv conf/key k; mv conf conf2; mkdir -p other; mv src other/node_modules; mv .claude c2' || true
   [[ -f $app/conf/key && -f $app/src/.env && -f $app/.claude/settings.json ]] || { echo "       a folder with a hidden file was renamed"; return 1; }
+  # Also in node_modules and .git, when a rule or a link leads there.
+  local shut
+  ln -s node_modules/x "$app/dep"
+  for rule in 'node_modules/x .git/description' '.git/info .git/info/exclude' '.git .git/description' 'node_modules/x dep/tok'; do
+    shut=$app/${rule% *}
+    jq -n --arg r "Read(./${rule#* })" '{permissions: {deny: [$r]}}' >"$app/.claude/settings.json"
+    chmod 000 "$shut" && out=$(cd "$app" && HOME=$home PATH="$home/.bin:$PATH" "$pi/pi.sh" 'echo started' 2>&1)
+    chmod 755 "$shut" && [[ $out == *"$shut"* && $out != *started* ]] || { echo "       started with a closed ${rule% *}: $out"; return 1; }
+  done
+  rm "$app/dep"
+  # A worktree uses the .git of its main copy, so the rules count there too, however they are written.
+  local main=$home/projects/main tree=$home/projects/main-2
+  git init -q "$main" && git -C "$main" -c user.name=t -c user.email=t@t commit -q --allow-empty -m x && git -C "$main" worktree add -q "$tree" 2>/dev/null
+  echo secret >"$main/.git/info/key" && mkdir "$tree/.claude"
+  for rule in 'Read(.git/info/key)' 'Read(./.git/info/**)' 'Read(**/.git/info/key)' 'Read(~/projects/main/.git/info/key)' "Read(/$home/projects/*/.git/info/*)"; do
+    jq -n --arg r "$rule" '{permissions: {deny: [$r]}}' >"$tree/.claude/settings.json"
+    out=$(inside "cat '$main/.git/info/key'; mv '$main/.git/info' '$main/.git/info2'; git log --format=%s -1" "$tree") && [[ $out == x && -f $main/.git/info/key ]] ||
+      { echo "       in a worktree, $rule: $out"; return 1; }
+  done
+  chmod 000 "$main/.git/info" && ! inside true "$tree" || { chmod 755 "$main/.git/info"; echo "       a worktree with a closed folder in .git"; return 1; }
+  chmod 755 "$main/.git/info" && echo '{}' >"$tree/.claude/settings.json"
+  # You deny the main copy: then its .git stays out, unless you give it back.
+  for rule in '~/projects/main' '~/projects/mai[n]' '~/projects'; do
+    jq -n --arg r "$rule" '{sandbox: {filesystem: {denyRead: [$r], allowRead: ["~/projects/main-2"]}}}' >"$home/.claude/settings.json"
+    out=$(inside "cat '$main/.git/info/key'; echo done" "$tree") && [[ $out == done ]] || { echo "       a worktree of a hidden project, $rule: $out"; return 1; }
+  done
+  jq -n '{sandbox: {filesystem: {denyRead: ["~/projects"], allowRead: ["~/projects/main-2", "~/projects/main/.git"]}}}' >"$home/.claude/settings.json"
+  out=$(inside 'git log --format=%s -1' "$tree") && [[ $out == x ]] || { echo "       a worktree whose .git you gave back: $out"; return 1; }
+  rm "$home/.claude/settings.json"
   # Every way to write a rule for one file.
   for rule in 'Read(top.txt)' 'Read(./top.txt)' 'Read(/top.txt)' "Read(/$app/top.txt)" 'Read(~/projects/app/top.txt)' 'Read(**/top.txt)' 'Read(sub/../top.txt)' 'Read(*.txt)'; do
     jq -n --arg r "$rule" '{permissions: {deny: [$r]}}' >"$app/.claude/settings.json"

@@ -8,6 +8,11 @@ user_path=${PI_PATH:-$PATH} PATH=/usr/bin:/bin
 here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 # shellcheck source-path=SCRIPTDIR source=pi-path.sh
 . "$here/pi-path.sh"
+install_dir=$(realpath -m "${PI_DIR:-$HOME/projects/pi}")
+# Away from the project that this may be started in: Pi could have left settings there, such as a uv.toml, and the
+# programs below run outside the sandbox. uv also looks in the folders above, so tell it not to.
+cd /
+export UV_NO_CONFIG=1
 pi_version=1.12.0 # and in lock/pi.json
 
 for program in bwrap jq git uv node npm curl; do need "$program"; done
@@ -15,7 +20,7 @@ node -e 'const [a, b] = process.versions.node.split("."); process.exit(a > 22 ||
   { echo "install_pi: Pi needs Node 22.19 or newer" >&2; exit 1; }
 # From the setup: copy our files to where Pi will live. The code is ours; the lists and rules belong to the owner.
 if [[ ! -d $here/tools ]]; then
-  dir=$(realpath -m "${PI_DIR:-$HOME/projects/pi}")
+  dir=$install_dir
   if [[ -n $(ls -A "$dir" 2>/dev/null) && ! -e $dir/pi-start.sh ]]; then
     echo "install_pi: $dir has something else in it. Choose another folder: PI_DIR=<folder> in front of this" >&2
     exit 1

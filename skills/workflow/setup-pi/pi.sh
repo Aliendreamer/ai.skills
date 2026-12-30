@@ -133,7 +133,7 @@ resolve() { # base, pattern: sets path, without . and .. and a /* or /** at the 
   path=${path#//} path=/${path#/}
   path=${path%/} # the root is empty
 }
-match=() named=() closed=() allowed=()
+match=() named=() closed=() allowed=() denied=()
 is_own() { [[ " ${own[*]} " == *" $1 "* ]]; }
 # Does an allowRead give this folder back? Pi can make a settings file where there is none, and it would count at the next
 # start. So only one that Pi can't have made: in your own settings, in the file of the rule, or in a folder that the rule
@@ -150,11 +150,16 @@ given_back() { # folder, path of the rule, its file, its base
   done
   return 1
 }
+literal() { # find reads paths as patterns, a folder must stay literal
+  # shellcheck disable=SC2001 # a class of characters, not one
+  sed 's/[][*?\\]/\\&/g' <<<"$1"
+}
 # Adds to what is searched below. `*` matches any depth, so a rule hides rather more than less. A name without a folder
 # counts everywhere.
 hide() { # base, pattern, file it is from, base of a rule for the whole project (empty: the same), can allowRead undo it
   local path paths=() found literal rest whole=$1
   resolve "${4:-$1}" "$2"
+  denied+=("$path" "$3" "$1" "${5:-}")
   [[ $project/ == "$path"/* ]] && whole=$project
   if [[ $whole/ == "$path"/* ]]; then
     if [[ ${5:-} ]] && given_back "$whole" "$path" "$3" "$1"; then return; fi
@@ -168,9 +173,7 @@ hide() { # base, pattern, file it is from, base of a rule for the whole project 
   resolve "$1" "$2"
   [[ $1/ != "$path"/* ]] || return 0 # all of ~/.claude, which Pi doesn't see
   [[ $path == */@(node_modules|.git) ]] && { echo "pi: not applied, builds and git need the folder: $2 in $3" >&2; return; }
-  # find reads these as patterns, the folder must stay literal
-  # shellcheck disable=SC2001 # a class of characters, not one
-  literal=$(sed 's/[][*?\\]/\\&/g' <<<"$1")
+  literal=$(literal "$1")
   rest=${path#"$1"/}
   if [[ $rest == "$path" ]]; then paths=("$path"); else paths=("$literal/$rest"); fi
   [[ $rest == */* || $2 == @(/|\~/)* ]] || paths+=("$literal/*/$rest")
@@ -241,17 +244,61 @@ if [[ -f $here/pi-hidden.txt ]]; then
   done < <(tr -d '\r' <"$here/pi-hidden.txt")
 fi
 
+# In a worktree, git keeps its data in the main copy of the project. That copy must name this worktree, because Pi
+# could have changed the link here.
+common=
+if [[ -f $project/.git ]] && main=$(git -C "$project" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+  main=$(realpath "$main")
+  # Only a real one: a folder around the project would open everything in it.
+  if [[ ${main##*/} == @(*.git|.bare) && $project/ != "$main"/* && $here/ != "$main"/* ]]; then
+    for link in "$main"/worktrees/*/gitdir; do
+      [[ $(<"$link") == "$project/.git" ]] && common=$main && break
+    done
+  fi
+fi
+# The rules count there too. One for all of it, or for a folder above it, keeps it out.
+both=("${match[@]}" "${named[@]}") inside=()
+if [[ $common ]]; then
+  by=
+  for ((i = 0; i < ${#denied[@]}; i += 4)); do # path, file, base, can allowRead undo it
+    [[ $common/ == "${denied[i]}"/* ]] || continue
+    if [[ ${denied[i + 3]} ]] && given_back "$common" "${denied[@]:i:3}"; then continue; fi
+    by=${denied[i + 1]}
+  done
+  ((${#both[@]})) && [[ $(find "$common" -maxdepth 0 \( "${both[@]:1}" \)) ]] && by=${by:-a rule}
+  if [[ $by ]]; then
+    echo "pi: git doesn't work in this worktree, because $by hides $common" >&2
+    common=
+  fi
+fi
+if [[ $common ]]; then
+  for found in "${both[@]}"; do
+    [[ $found == */* ]] || continue # -o and -path
+    # As it is written, if it names .git or this folder. And .git/x of the project is x in here.
+    [[ $found == */.git/* || $found == "$common"/* ]] && inside+=(-o -path "$found")
+    [[ $found == */.git/* && $(find "$project" -maxdepth 0 -path "${found%%/.git/*}") ]] &&
+      inside+=(-o -path "$(literal "$common")/${found#*/.git/}")
+  done
+fi
+
+# Links to folders in the project: a rule can name a file through one, which find doesn't follow by itself.
+links=()
+((${#both[@]})) && while IFS= read -r -d '' link; do
+  [[ $(realpath -m "$link")/ == "$project"/* ]] && links+=("$link")
+done < <(find "$project" \( -name node_modules -o -name .git -o -path "$here" \) -prune -o -type l -xtype d -print0 2>/dev/null)
+# The search for settings above found no closed folder of yours, but it doesn't look in node_modules and .git.
+if ((${#named[@]} + ${#links[@]} + ${#inside[@]})); then
+  shut=$(find "$project" ${common:+"$common"} -path "$here" -prune -o -type d -uid "$UID" ! -perm -u+rx -print -quit 2>/dev/null)
+  [[ ! $shut ]] || { echo "pi: can't look for hidden files in $shut. Make it readable: chmod u+rx" >&2; exit 1; }
+fi
+
 # One search for all the rules, for the files that are there now. A second one for rules about node_modules and .git.
 hidden=()
 ((${#match[@]})) && mapfile -d '' hidden < <(find "$project" \( -name node_modules -o -name .git -o -path "$here" \) -prune -o \
   ! -type d \( "${match[@]:1}" \) -print0 2>/dev/null)
 ((${#named[@]})) && mapfile -d '' -O "${#hidden[@]}" hidden < <(find "$project" -path "$here" -prune -o \
   ! -type d \( "${named[@]:1}" \) -print0 2>/dev/null)
-# A rule can name a file through a linked folder, which find doesn't follow by itself.
-both=("${match[@]}" "${named[@]}") links=()
-((${#both[@]})) && while IFS= read -r -d '' link; do
-  [[ $(realpath -m "$link")/ == "$project"/* ]] && links+=("$link")
-done < <(find "$project" \( -name node_modules -o -name .git -o -path "$here" \) -prune -o -type l -xtype d -print0 2>/dev/null)
+((${#inside[@]})) && mapfile -d '' -O "${#hidden[@]}" hidden < <(find "$common" ! -type d \( "${inside[@]:1}" \) -print0 2>/dev/null)
 ((${#links[@]})) && mapfile -d '' -O "${#hidden[@]}" hidden < <(find -L "${links[@]}" \( -name node_modules -o -name .git \) -prune -o \
   ! -type d \( "${both[@]:1}" \) -print0 2>/dev/null)
 for file in "${hidden[@]}"; do # a link to a folder: what is in there
@@ -308,20 +355,12 @@ for name in cache installed_plugins.json; do
 done
 
 args+=(--bind "$project" "$project")
-# In a worktree, git keeps its data in the main copy of the project. That copy must name this worktree, because Pi
-# could have changed the link here.
-if [[ -f $project/.git ]] && common=$(git -C "$project" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
-  common=$(realpath "$common")
-  # Only a real one: a folder around the project would open everything in it.
-  if [[ ${common##*/} == @(*.git|.bare) && $project/ != "$common"/* && $here/ != "$common"/* ]]; then
-    for link in "$common"/worktrees/*/gitdir; do
-      [[ $(<"$link") == "$project/.git" ]] && args+=(--bind "$common" "$common") && break
-    done
-  fi
-fi
+[[ $common ]] && args+=(--bind "$common" "$common") # of a worktree, see above
 declare -A pinned=() seen=()
 pin() { # path: mounts the folders above it, because a mounted folder can't be renamed. Else no rule would match it later.
-  local folder=$project rest=${1#"$project"/}
+  local folder=$project rest
+  [[ $1 == "$project"/* ]] || folder=$common
+  rest=${1#"$folder"/}
   while [[ $rest == */* ]]; do
     folder+=/${rest%%/*} rest=${rest#*/}
     [[ ${pinned[$folder]:-} ]] || args+=(--bind "$folder" "$folder")
@@ -338,7 +377,8 @@ for file in "${settings[@]}"; do [[ -f $file && $file == "$project"/* ]] && keep
 [[ $here == "$project"/* || $here != "$HOME"/* ]] && args+=(--ro-bind /dev/null "$config") # the Claude token
 for file in "${hidden[@]}"; do
   file=$(realpath -m "$file")
-  [[ $file == "$project"/* && $file != "$here"/* && -e $file && ! -d $file && -z ${seen[$file]:-} ]] || continue
+  [[ $file == "$project"/* || ($common && $file == "$common"/*) ]] || continue
+  [[ $file != "$here"/* && -e $file && ! -d $file && -z ${seen[$file]:-} ]] || continue
   seen[$file]=1
   pin "$file"
   args+=(--ro-bind /dev/null "$file")

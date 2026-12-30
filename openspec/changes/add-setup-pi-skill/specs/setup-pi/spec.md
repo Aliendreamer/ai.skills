@@ -163,6 +163,16 @@ link, when one can't be read, or when a folder can't be searched for rules. A ru
 - **THEN** that file is hidden
 - **AND** a rule for all of such a folder is not applied, with a message
 
+#### Scenario: A rule in a worktree
+
+- **WHEN** a rule names a file in `.git` and `pi` starts in a worktree
+- **THEN** the file can't be read in the `.git` of the main copy
+
+#### Scenario: A worktree of a hidden project
+
+- **WHEN** a rule hides the main copy of a worktree and no `allowRead` of the user gives its `.git` back
+- **THEN** `pi` starts without that `.git` and says why git doesn't work
+
 #### Scenario: A closed folder
 
 - **WHEN** a folder in the project has no read permission for its owner

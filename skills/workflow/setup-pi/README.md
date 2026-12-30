@@ -119,6 +119,10 @@ project, and of every project in it or around it. Your own
 - A rule counts in `node_modules` and `.git` only if it names that folder, such as
   `Read(.git/config)`. One for all of `node_modules` or `.git` isn't applied,
   because builds and git need them: `pi` says so when it starts.
+- A git worktree uses the `.git` of its main copy, so rules about `.git` count
+  there too. If a rule hides the main copy, git doesn't work in the worktree, and
+  `pi` says so. To allow it, give that `.git` back with `allowRead` in your own
+  settings.
 - A rule for the whole project, such as `Read(./**)`, stops Pi with a message,
   unless `allowRead` gives the project back.
 - `allowRead` counts in your own settings, in the same file as the rule, and in a
@@ -395,6 +399,7 @@ To remove Pi, delete `~/projects/pi` and the link `~/.local/bin/pi`.
 | "in a folder where Pi could change it" | The program is in a normal folder of your home. If you trust it, run the `ln` command from the message |
 | `pi` starts without the sandbox | Another `pi` comes first on your PATH: `type -a pi`. Remove it, for example with `npm uninstall -g @earendil-works/pi-coding-agent` |
 | "is a link, and Pi could have made it" | Pi's home has a link where the sandbox mounts something. Look where it goes, then remove the link |
+| "can't look for hidden files in ..." | You can't open that folder yourself, so `pi` can't tell what to hide in it. Run `chmod u+rx` on it |
 | "Invalid cross-device link" | Pi can't move files out of a folder with a hidden file with `git mv`. Use `mv`, or do it yourself |
 | "the plugin list has changed" | `pi install` |
 | "Not logged in", or Claude refuses | Make a new token with `claude setup-token`, put it in `config.conf`, reopen Pi |
