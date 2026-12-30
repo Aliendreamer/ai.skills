@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "esnext",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "typeRoots": ["./tools/pi/node_modules/@types"],
+    "paths": { "@earendil-works/*": ["./tools/pi/node_modules/@earendil-works/*"] }
+  },
+  "include": ["*.ts"]
+}

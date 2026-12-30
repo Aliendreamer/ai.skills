@@ -1,0 +1,31 @@
+{
+  "permission": {
+    "*": "allow",
+    "path": {
+      "*": "allow"
+    },
+    "external_directory": {
+      "*": "ask",
+      "/tmp/*": "allow",
+      "/opt/claude-plugins/*": "allow",
+      "/opt/pi-plugins/*": "allow"
+    },
+    "bash": {
+      "*": "allow",
+      "docker *": "ask",
+      "rm -rf*": "deny",
+      "rm -r *": "deny",
+      "rm --recursive*": "deny",
+      "sudo rm*": "deny",
+      "rmdir*": "deny",
+      "git clean -f*": "deny",
+      "git reset --hard*": "deny",
+      "git push --force*": "deny",
+      "git push -f*": "deny",
+      "git branch --delete --force*": "deny",
+      "git branch -D*": "deny",
+      "dropdb*": "deny",
+      "drop table*": "deny"
+    }
+  }
+}

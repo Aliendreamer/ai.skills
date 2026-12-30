@@ -1,0 +1,19 @@
+# Pi's plugins, one exact version per line. This list is the whole set.
+# Try one first, for a single session: pi -e npm:<name>
+# After a change: pi install
+npm:@pi-plugins/claude-cli@0.4.6
+npm:@gotgenes/pi-permission-system@58.1.1
+npm:cc-safety-net@2.12.7
+npm:pi-claude-code-ui@1.1.0
+npm:pi-context-view@0.11.1
+npm:@dietrichgebert/ponytail@5.4.0
+npm:modern-web-guidance@1.0.5
+npm:pi-mcp-adapter@7.0.1
+npm:pi-subagents@0.91.0
+npm:pi-web-access@0.49.0
+npm:@playwright/cli@0.1.27
+npm:@tmustier/pi-files-widget@0.2.5
+npm:@tmustier/pi-usage-extension@0.11.0
+npm:@tmustier/pi-agent-guidance@0.1.6
+npm:@tmustier/pi-session-recap@0.6.2
+npm:@tmustier/pi-tab-status@0.1.7

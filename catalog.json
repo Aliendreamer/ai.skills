@@ -797,6 +797,31 @@
       "path": "skills/workflow/setup-git-credentials"
     },
     {
+      "id": "setup-pi",
+      "type": "skill",
+      "description": "Use when installing, changing, checking or removing the Pi coding agent (pi.dev) on a Linux or WSL2 machine: sets it up in ~/projects/pi inside a bubblewrap sandbox that shows Pi only the project it starts in, with Claude or local Ollama models, plugins, MCP servers and files to hide. Asks what to set up, explains each step before doing it, and offers the checks. Trigger terms - setup pi, install pi, pi coding agent, pi sandbox, pi check, pi plugins, pi-hidden, pi config.conf.",
+      "tags": [
+        "pi",
+        "coding-agent",
+        "sandbox",
+        "bubblewrap",
+        "ollama",
+        "claude",
+        "mcp",
+        "setup"
+      ],
+      "agents": [
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "copilot"
+      ],
+      "version": "0.1.0",
+      "category": "workflow",
+      "path": "skills/workflow/setup-pi"
+    },
+    {
       "id": "setup-wsl",
       "type": "skill",
       "description": "Use when setting up a WSL2 dev machine so its disk and RAM usage stay bounded: merges memory/swap caps, autoMemoryReclaim and sparseVhd into the Windows %UserProfile%\\.wslconfig, and turns on systemd in /etc/wsl.conf so the weekly fstrim.timer runs. Docker, Podman and Buildah limits are in container-setup. Bundles setup-wsl.sh and Set-WslConfig.ps1: both preview by default, merge into existing config and back it up. Every sudo step and wsl --shutdown is handed to the user. Trigger terms - setup wsl, wslconfig, .wslconfig, wsl.conf, systemd in wsl, fstrim, sparse vhd, vhdx keeps growing, wsl memory, wsl ram, autoMemoryReclaim.",

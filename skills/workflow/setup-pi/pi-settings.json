@@ -1,0 +1,10 @@
+{
+  "bashIntent": "off",
+  "defaultTools": ["+grep", "+find", "+ls"],
+  "compaction": {
+    "modelOverrides": {
+      "claude-cli/claude-sonnet-5-6": { "reserveTokens": 500000 },
+      "claude-cli/claude-opus-5-6": { "reserveTokens": 100000 }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "serena": {
+      "description": "Serena: find, read and change code by symbol, and the project's memories",
+      "command": "/opt/serena/bin/serena",
+      "args": [
+        "start-mcp-server", "--project-from-cwd", "--context", "claude-code", "--agent-interface", "tools",
+        "--enable-web-dashboard", "false"
+      ],
+      "toolPrefix": "none",
+      "directTools": [
+        "get_symbols_overview", "find_symbol", "find_referencing_symbols", "replace_symbol_body", "insert_after_symbol",
+        "insert_before_symbol", "rename_symbol", "get_diagnostics_for_file", "list_memories", "read_memory", "write_memory"
+      ]
+    }
+  }
+}

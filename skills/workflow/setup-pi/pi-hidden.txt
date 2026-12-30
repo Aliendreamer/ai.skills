@@ -1,0 +1,9 @@
+# Files that Pi can't read, in every project. One name or pattern per line. Pi and everything it runs can't open
+# them, from the next start on. A project adds its own under permissions.deny in its .claude/settings.json.
+#
+# Examples, without the # in front:
+#   .env              every file with this name
+#   .env.*            * stands for any text
+#   *.key
+#   secrets/          everything in folders with this name
+#   ~/projects/app/notes.txt      one file
