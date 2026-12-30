@@ -1,3 +1,19 @@
+## 1.7.0 (2026-12-30)
+
+### 🚀 Features
+
+- **skills:** add setup-pi ([d48ce0f](https://github.com/Aliendreamer/ai.skills/commit/d48ce0f))
+
+### 🩹 Fixes
+
+- **skills:** close three gaps in the setup-pi sandbox ([67361b4](https://github.com/Aliendreamer/ai.skills/commit/67361b4))
+- **skills:** follow links in setup-pi's file rules ([f56ef30](https://github.com/Aliendreamer/ai.skills/commit/f56ef30))
+- **skills:** simplify setup-pi's file rules ([64e5149](https://github.com/Aliendreamer/ai.skills/commit/64e5149))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 1.6.0 (2026-12-27)
 
 ### 🚀 Features
