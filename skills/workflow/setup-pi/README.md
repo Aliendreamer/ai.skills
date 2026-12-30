@@ -116,12 +116,14 @@ project, and of every project in it or around it. Your own
   files, also when the project switches Claude's own sandbox off. Pi can't open a
   hidden file. If it is in git, git shows it as changed inside Pi, so don't let
   Pi commit it.
-- A rule counts in `node_modules` and `.git` only if it names that folder, such as
-  `Read(.git/config)`. One for all of `node_modules` or `.git` isn't applied,
-  because builds and git need them: `pi` says so when it starts.
-- Rules follow links to folders. One gap: a rule with a wildcard doesn't look in
-  the `node_modules` of a package that is itself linked in `node_modules`. Write
-  such a path without wildcards.
+- Rules don't count in `node_modules`, so keep no secrets there. `pi` says so for a
+  rule that names it.
+- A rule counts in `.git` only if it names that folder, such as
+  `Read(.git/config)`. One for all of `.git` isn't applied, because git needs it:
+  `pi` says so when it starts.
+- Rules follow links to folders.
+- Pi can remove a link that a rule goes through. The file behind it stays hidden:
+  `pi` remembers it in `~/projects/pi/tools/linked.txt`, and tells you.
 - A git worktree uses the `.git` of its main copy, so rules about `.git` count
   there too. If a rule hides the main copy, git doesn't work in the worktree, and
   `pi` says so. To allow it, give that `.git` back with `allowRead` in your own

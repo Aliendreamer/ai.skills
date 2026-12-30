@@ -495,27 +495,32 @@ pi_is_closed_in() {
   # Neither the file nor a folder above it can be renamed, so the rule still matches at the next start.
   inside 'mv conf/key k; mv conf conf2; mkdir -p other; mv src other/node_modules; mv .claude c2' || true
   [[ -f $app/conf/key && -f $app/src/.env && -f $app/.claude/settings.json ]] || { echo "       a folder with a hidden file was renamed"; return 1; }
-  # Also in node_modules and .git, when a rule or a link leads there.
+  # Also in .git, when a rule or a link leads there.
   local shut
-  ln -s node_modules/x "$app/dep" && ln -s node_modules/x/tok "$app/dep-file"
-  for rule in 'node_modules/x .git/description' '.git/info .git/info/exclude' '.git .git/description' 'node_modules/x dep/tok' 'node_modules dep/tok' 'node_modules/x dep-file'; do
+  ln -s .git/info "$app/dep"
+  for rule in '.git/info .git/info/exclude' '.git .git/description' '.git/info dep/exclude' '.git dep/exclude'; do
     shut=$app/${rule% *}
     jq -n --arg r "Read(./${rule#* })" '{permissions: {deny: [$r]}}' >"$app/.claude/settings.json"
     chmod 000 "$shut" && out=$(cd "$app" && HOME=$home PATH="$home/.bin:$PATH" "$pi/pi.sh" 'echo started' 2>&1)
     chmod 755 "$shut" && [[ $out == *"$shut"* && $out != *started* ]] || { echo "       started with a closed ${rule% *}: $out"; return 1; }
   done
-  rm "$app/dep" "$app/dep-file"
-  # pnpm's node_modules has links to the real folders.
-  mkdir -p "$app/node_modules/.pnpm/p/lib" && echo secret | tee "$app/node_modules/.pnpm/p/tok" >"$app/node_modules/.pnpm/p/lib/tok" && ln -s .pnpm/p "$app/node_modules/p"
-  for rule in 'node_modules/p/**' 'node_modules/p' '**/node_modules/p/**/tok'; do
+  rm "$app/dep"
+  # Pi can remove a link that a rule goes through. The file stays hidden, and you are told.
+  mkdir -p "$app/far" && ln -s far "$app/near"
+  for rule in 'near/*.key' 'near/a.key' near 'one.key'; do
+    echo secret >"$app/far/a.key" && ln -sfn far "$app/near" && ln -sf far/a.key "$app/one.key" && rm -f "$pi/tools/linked.txt"
     jq -n --arg r "Read($rule)" '{permissions: {deny: [$r]}}' >"$app/.claude/settings.json"
-    out=$(inside 'cat node_modules/{p,.pnpm/p}/{,lib/}tok; echo done') && [[ $out == done ]] || { echo "       a link in node_modules, $rule: $out"; return 1; }
+    out=$(inside 'cat far/a.key; rm near one.key; echo done') && [[ $out == done && ! -L $app/near ]] || { echo "       before the link is gone, $rule: $out"; return 1; }
+    out=$(cd "$app" && HOME=$home PATH="$home/.bin:$PATH" "$pi/pi.sh" 'cat far/a.key; echo done' 2>&1)
+    [[ $out != *secret* && $out == *"$app/far/a.key"*"$pi/tools/linked.txt"*done ]] || { echo "       a rule through a link that is gone, $rule: $out"; return 1; }
   done
-  mkdir -p "$app/w/a/node_modules" "$app/w/b" && echo secret >"$app/w/b/tok" && ln -s ../w/a "$app/node_modules/a" && ln -s ../../b "$app/w/a/node_modules/b" && ln -s ../../a "$app/w/b/node_modules"
-  for rule in 'node_modules/a/node_modules/b/tok' 'w/a/node_modules/b/*ok'; do
-    jq -n --arg r "Read($rule)" '{permissions: {deny: [$r]}}' >"$app/.claude/settings.json"
-    out=$(inside 'cat w/b/tok; echo done') && [[ $out == done ]] || { echo "       linked packages, $rule: $out"; return 1; }
-  done
+  # A file that a rule finds without a link isn't remembered, so it is free again without the rule.
+  rm "$pi/tools/linked.txt" && echo '{"permissions":{"deny":["Read(far/a.key)"]}}' >"$app/.claude/settings.json" && inside true && [[ ! -s $pi/tools/linked.txt ]] || { echo "       remembers too much"; return 1; }
+  # More links than fit in the arguments of one program.
+  "$node" -e 'const fs = require("fs"), d = process.argv[1] + "/" + "long".repeat(50); fs.mkdirSync(d); for (let i = 0; i < 12000; i++) fs.symlinkSync("../far", d + "/l" + i)' "$app"
+  echo '{"permissions":{"deny":["Read(long*/*/a.key)"]}}' >"$app/.claude/settings.json"
+  out=$(inside 'cat far/a.key; echo done') && [[ $out == done ]] || { echo "       many links: $out"; return 1; }
+  mv "$app"/long* "$tmp/sandbox/" && rm "$pi/tools/linked.txt" "$app/far/a.key"
   # A worktree uses the .git of its main copy, so the rules count there too, however they are written.
   local main=$home/projects/main tree=$home/projects/main-2
   git init -q "$main" && git -C "$main" -c user.name=t -c user.email=t@t commit -q --allow-empty -m x && git -C "$main" worktree add -q "$tree" 2>/dev/null
@@ -555,10 +560,13 @@ pi_is_closed_in() {
     jq -n --arg r "$rule" '{sandbox: {filesystem: {denyRead: [$r]}}}' >"$app/.claude/settings.json"
     out=$(inside 'cat top.txt; echo done') && [[ $out == done ]] || { echo "       denyRead $rule: $out"; return 1; }
   done
-  # Rules that name node_modules and .git count in there. The folder as a whole stays, with a message.
-  echo '{"permissions":{"deny":["Read(./node_modules/x/tok)","Read(.git/description)","Read(node_modules/**)"]}}' >"$app/.claude/settings.json"
-  out=$(inside 'cat node_modules/x/tok .git/description; echo done') && [[ $out == done ]] || { echo "       in node_modules or .git: $out"; return 1; }
-  [[ $(cd "$app" && HOME=$home PATH="$home/.bin:$PATH" "$pi/pi.sh" true 2>&1) == *"not applied"*"node_modules"* ]] || { echo "       no message"; return 1; }
+  # A rule that names .git counts in there. The folder as a whole stays, and node_modules is left alone, with a message.
+  echo '{"permissions":{"deny":["Read(.git/description)","Read(.git/**)"]}}' >"$app/.claude/settings.json"
+  out=$(inside 'cat .git/description; git status >/dev/null && echo done') && [[ $out == done ]] || { echo "       in .git: $out"; return 1; }
+  echo '{"permissions":{"deny":["Read(node_modules/x/tok)","Read(**/node_modules/**)","Read(**/tok)"]}}' >"$app/.claude/settings.json"
+  mkdir "$app/node_modules/shut" && chmod 000 "$app/node_modules/shut"
+  out=$(cd "$app" && HOME=$home PATH="$home/.bin:$PATH" "$pi/pi.sh" 'cat node_modules/x/tok' 2>&1); chmod 755 "$app/node_modules/shut"
+  [[ $out == *"not applied"*node_modules/x/tok*"not applied"*secret ]] || { echo "       node_modules: $out"; return 1; }
   # A rule for the whole project: nothing to work with, so say so. Unless allowRead gives the project back.
   for rule in '["Read"]' '["Read(**)"]' '["Read(./**)"]' '["Read(/**)"]' '["Read(~/projects/**)"]' '["Read(*)"]'; do
     echo "{\"permissions\":{\"deny\":$rule}}" >"$app/.claude/settings.json"

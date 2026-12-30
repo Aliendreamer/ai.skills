@@ -157,11 +157,21 @@ link, when one can't be read, or when a folder can't be searched for rules. A ru
 - **WHEN** `config` is a link to `deploy/conf` and a rule names `config/secret.json`
 - **THEN** the file can't be read by either path
 
-#### Scenario: A rule about node_modules or .git
+#### Scenario: A rule about .git
 
-- **WHEN** a rule names a file in `node_modules` or `.git`
+- **WHEN** a rule names a file in `.git`
 - **THEN** that file is hidden
-- **AND** a rule for all of such a folder is not applied, with a message
+- **AND** a rule for all of `.git` is not applied, with a message
+
+#### Scenario: A rule about node_modules
+
+- **WHEN** a rule names `node_modules` or something in it
+- **THEN** it is not applied, with a message
+
+#### Scenario: A removed link
+
+- **WHEN** a rule hides a file through a link and Pi removes that link
+- **THEN** the file is still hidden at the next start, and the message says how the owner can change that
 
 #### Scenario: A rule in a worktree
 

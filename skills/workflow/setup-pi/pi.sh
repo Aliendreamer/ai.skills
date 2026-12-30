@@ -172,7 +172,8 @@ hide() { # base, pattern, file it is from, base of a rule for the whole project 
   fi
   resolve "$1" "$2"
   [[ $1/ != "$path"/* ]] || return 0 # all of ~/.claude, which Pi doesn't see
-  [[ $path == */@(node_modules|.git) ]] && { echo "pi: not applied, builds and git need the folder: $2 in $3" >&2; return; }
+  [[ ${path#"$1"}/ == */node_modules/* ]] && { echo "pi: not applied, rules don't count in node_modules: $2 in $3" >&2; return; }
+  [[ $path == */.git ]] && { echo "pi: not applied, git needs the folder: $2 in $3" >&2; return; }
   literal=$(literal "$1")
   rest=${path#"$1"/}
   if [[ $rest == "$path" ]]; then paths=("$path"); else paths=("$literal/$rest"); fi
@@ -187,7 +188,7 @@ hide() { # base, pattern, file it is from, base of a rule for the whole project 
   done
   for found in "${paths[@]}"; do
     # These folders are large, so only a rule that names one looks in there.
-    if [[ $rest == @(node_modules|.git)/* || $rest == */@(node_modules|.git)/* ]]; then
+    if [[ $rest == .git/* || $rest == */.git/* ]]; then
       named+=(-o -path "$found" -o -path "$found/*")
     else
       match+=(-o -path "$found" -o -path "$found/*")
@@ -282,19 +283,26 @@ if [[ $common ]]; then
   done
 fi
 
-# The search for settings above found no closed folder of yours, but it doesn't look in node_modules and .git. A rule gets
-# there by name, or through any link: where one leads can't be seen if the folder is closed.
+# The search for settings above found no closed folder of yours, but it doesn't look in .git. A rule gets there by name, or
+# through a link: where one leads can't be seen if the folder is closed. Nothing here looks in node_modules.
 if ((${#both[@]})) && { ((${#named[@]} + ${#inside[@]})) ||
   [[ $(find "$project" \( -name node_modules -o -name .git -o -path "$here" \) -prune -o -type l -print -quit 2>/dev/null) ]]; }; then
-  shut=$(find "$project" ${common:+"$common"} -path "$here" -prune -o -type d -uid "$UID" ! -perm -u+rx -print -quit 2>/dev/null)
+  shut=$(find "$project" ${common:+"$common"} \( -name node_modules -o -path "$here" \) -prune -o \
+    -type d -uid "$UID" ! -perm -u+rx -print -quit 2>/dev/null)
   [[ ! $shut ]] || { echo "pi: can't look for hidden files in $shut. Make it readable: chmod u+rx" >&2; exit 1; }
 fi
 
-# One search for all the rules, for the files that are there now. A second one for rules about node_modules and .git.
+# One search for all the rules, for the files that are there now. A second one for rules about .git.
 hidden=()
-search() { mapfile -d '' -O "${#hidden[@]}" hidden < <(find "$@" -print0 2>/dev/null); }
+failed() { echo "pi: the search for hidden files failed. Are there too many rules?" >&2; exit 1; }
+search() { # arguments for find. It gives 1 for a folder of another user, which Pi can't open either
+  local result=0
+  mapfile -d '' -O "${#hidden[@]}" hidden < <(find "$@" -print0 2>/dev/null)
+  wait "$!" || result=$?
+  ((result <= 1)) || failed
+}
 ((${#match[@]})) && search "$project" \( -name node_modules -o -name .git -o -path "$here" \) -prune -o ! -type d \( "${match[@]:1}" \)
-((${#named[@]})) && search "$project" -path "$here" -prune -o ! -type d \( "${named[@]:1}" \)
+((${#named[@]})) && search "$project" \( -name node_modules -o -path "$here" \) -prune -o ! -type d \( "${named[@]:1}" \)
 ((${#inside[@]})) && search "$common" ! -type d \( "${inside[@]:1}" \)
 # These don't follow links to folders. A rule without wildcards is a path, so just look, whatever links are in it.
 for found in "${both[@]}"; do
@@ -303,30 +311,51 @@ for found in "${both[@]}"; do
   found=$(sed 's/\\\(.\)/\1/g' <<<"$found")
   [[ ! -e $found ]] || hidden+=("$found")
 done
-# For the others, search behind the links that stay in the project. In node_modules (pnpm's has many) only for the rules
-# that name it, and not in the node_modules of what is linked there: links go round in circles.
-linked() { # which rules, arguments for find: sets links
-  local -n rules_for=$1
-  local all=() targets=() n
-  links=()
-  ((${#rules_for[@]})) || return 0
-  mapfile -d '' all < <(find "$project" "${@:2}" -type l -xtype d -print0 2>/dev/null)
-  ((${#all[@]})) || return 0
-  mapfile -d '' targets < <(printf '%s\0' "${all[@]}" | xargs -0 realpath -zm --)
-  for ((n = 0; n < ${#all[@]}; n++)); do
-    [[ ${targets[n]}/ == "$project"/* || ($common && ${targets[n]}/ == "$common"/*) ]] && links+=("${all[n]}")
+# For the others, search behind the links that stay in the project.
+links=()
+if ((${#both[@]})); then
+  mapfile -d '' all < <(find "$project" \( -name node_modules -o -name .git -o -path "$here" \) -prune -o -type l -xtype d -print0 2>/dev/null)
+  mapfile -d '' targets < <(((${#all[@]})) && printf '%s\0' "${all[@]}" | xargs -0 realpath -zm --)
+  ((${#targets[@]} == ${#all[@]})) || failed
+  for ((i = 0; i < ${#all[@]}; i++)); do
+    [[ ${targets[i]}/ == "$project"/* || ($common && ${targets[i]}/ == "$common"/*) ]] && links+=("${all[i]}")
   done
-  return 0
-}
-linked match \( -name node_modules -o -name .git -o -path "$here" \) -prune -o
-((${#links[@]})) && search -L "${links[@]}" \( -name node_modules -o -name .git \) -prune -o ! -type d \( "${match[@]:1}" \)
-linked named -path "$here" -prune -o
-((${#links[@]})) && search -L "${links[@]}" -path '*/node_modules/*/node_modules' -prune -o ! -type d \( "${named[@]:1}" \)
-for file in "${hidden[@]}"; do # a link to a folder: what is in there
-  [[ -d $file ]] && mapfile -d '' -O "${#hidden[@]}" hidden < <(find -L "$file" ! -type d -print0 2>/dev/null)
+fi
+for ((i = 0; i < ${#links[@]}; i += 200)); do # not all at once, because a program takes only so many arguments
+  some=("${links[@]:i:200}")
+  ((${#match[@]})) && search -L "${some[@]}" \( -name node_modules -o -name .git \) -prune -o ! -type d \( "${match[@]:1}" \)
+  ((${#named[@]})) && search -L "${some[@]}" -name node_modules -prune -o ! -type d \( "${named[@]:1}" \)
 done
-# Every file once, by its real path.
-((${#hidden[@]})) && mapfile -d '' hidden < <(printf '%s\0' "${hidden[@]}" | xargs -0 realpath -zm -- | sort -zu)
+for file in "${hidden[@]}"; do # a link to a folder: what is in there
+  [[ ! -d $file ]] || search -L "$file" -name node_modules -prune -o ! -type d
+done
+# Every file once, by its real path. Pi can't move a hidden file, but it can remove a link that a rule goes through, and then
+# the rule finds nothing at the next start. So remember these files where Pi can't write, and keep them hidden.
+declare -A direct=() through=()
+mapfile -d '' targets < <(((${#hidden[@]})) && printf '%s\0' "${hidden[@]}" | xargs -0 realpath -zm --)
+((${#targets[@]} == ${#hidden[@]})) || failed
+for ((i = 0; i < ${#hidden[@]}; i++)); do
+  file=${targets[i]}
+  [[ $file == "$project"/* || ($common && $file == "$common"/*) ]] && [[ -e $file && ! -d $file ]] || continue
+  if [[ $file == "${hidden[i]}" ]]; then direct[$file]=1; else through[$file]=1; fi
+done
+declare -A known=()
+if [[ -e $tools/linked.txt ]]; then
+  while IFS= read -r file; do
+    [[ $file ]] || continue
+    known[$file]=1
+    [[ $file == "$project"/* || ($common && $file == "$common"/*) ]] && [[ -e $file && ! -d $file && ! ${direct[$file]:-}${through[$file]:-} ]] || continue
+    echo "pi: $file stays hidden. A rule reached it through a link that is gone. If you don't want that, remove it from $tools/linked.txt" >&2
+    direct[$file]=1
+  done <"$tools/linked.txt"
+fi
+for file in "${!through[@]}"; do
+  [[ ! ${direct[$file]:-}${known[$file]:-} ]] || continue
+  [[ $file != *$'\n'* ]] || { echo "pi: can't remember a hidden file with a line break in its name: $file" >&2; exit 1; }
+  printf '%s\n' "$file" >>"$tools/linked.txt" || exit 1
+done
+for file in "${!direct[@]}"; do through[$file]=1; done
+hidden=("${!through[@]}")
 if ((${#hidden[@]} > 2000)); then # each one takes time, and bubblewrap has a limit
   echo "pi: the rules hide ${#hidden[@]} files, too many to start with. Make them narrower. The first: ${hidden[0]}" >&2
   exit 1
