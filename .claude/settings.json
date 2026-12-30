@@ -66,13 +66,14 @@
     ]
   },
   "enabledPlugins": {
-    "nx@nx-claude-plugins": true
+    "nx@nx-claude-plugins": false,
+    "nx@nx-plugins": true
   },
   "extraKnownMarketplaces": {
-    "nx-claude-plugins": {
+    "nx-plugins": {
       "source": {
-        "source": "github",
-        "repo": "nrwl/nx-ai-agents-config"
+        "source": "url",
+        "url": "https://raw.githubusercontent.com/nrwl/nx-ai-agents-config/main/plugins/.claude-plugin/marketplace.json"
       }
     }
   },
@@ -89,6 +90,10 @@
         "codeload.github.com",
         "*.githubusercontent.com",
         "www.google-analytics.com"
+      ],
+      "allowUnixSockets": [
+        "/tmp/.nx",
+        "~/.nx"
       ]
     },
     "filesystem": {
@@ -98,7 +103,13 @@
         "/home/aliendreamer/.nuget",
         "/home/aliendreamer/.dotnet",
         "/home/aliendreamer/.local/share/pnpm",
-        "/home/aliendreamer/.cache"
+        "/home/aliendreamer/.cache",
+        "/tmp/.nx",
+        "~/.nx"
+      ],
+      "allowRead": [
+        "/tmp/.nx",
+        "~/.nx"
       ]
     }
   },
