@@ -10,6 +10,8 @@
 - [x] 1.5 Audit with the real bubblewrap: every hole found has a test, and the README names what stays open
 - [x] 1.6 Docker for one start with `PI_DOCKER=1`
 - [x] 1.7 Docker, .NET, Node.js and Python as saved choices in `config.conf`, asked once by the skill
+- [x] 1.8 The other projects read-only, without their hidden files; questions only before destructive commands
+- [x] 1.9 `/goal`: go on until a goal is met, with an optional check
 
 ## 2. Store
 

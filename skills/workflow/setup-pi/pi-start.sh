@@ -31,7 +31,7 @@ edit_json "$settings" --rawfile list "$here/pi-plugins.txt" --arg here "$here" \
   --slurpfile ours "$here/pi-settings.json" \
   '. + $ours[0] | .packages = ($list | split("\n") | map(select(startswith("npm:"))))
   | .extensions = [$here + "/pi-ollama.ts", $here + "/pi-claude-skills.ts", $here + "/pi-guard-subagents.ts",
-    $here + "/pi-use-tools.ts", $here + "/pi-statusline.ts", "-builtin:mcp"]'
+    $here + "/pi-use-tools.ts", $here + "/pi-goal.ts", $here + "/pi-statusline.ts", "-builtin:mcp"]'
 
 # `pi install` put the plugins in a folder that Pi can't change. Pi looks for them in its home: link them there.
 ln -sfn "$plugins" "$HOME/.pi/agent/npm"
@@ -41,9 +41,19 @@ ln -sfn "$plugins" "$HOME/.pi/agent/npm"
 edit_json "$HOME/.pi/agent/extensions/pi-permission-system/config.json" \
   -n --slurpfile rules "$here/pi-permissions.json" '$rules[0]'
 
-# cc-safety-net blocks destructive commands and secrets by itself; config.conf it can't know about.
+# cc-safety-net blocks destructive commands and secrets by itself; config.conf it can't know about. It can't ask, so the
+# rules for commands that pi-permissions.json asks about are off here. What stays blocked: all of your home or .git, disks,
+# and what is hidden in a script or an interpreter. Also `git checkout` of files: no pattern can tell a file from a
+# branch, and Pi can use `git restore`, which asks. Take a rule out here before you take its question out there.
 edit_json "$HOME/.cc-safety-net/policy.json" -n --arg conf "${PI_CONFIG:?}" \
-  '{version: 1, secret_protection: {deny_paths: [$conf]}}'
+  '{version: 1, secret_protection: {deny_paths: [$conf]}, destructive_command_protection: {overrides: ([
+    "git.reset-hard", "git.reset-merge", "git.clean-force", "git.push-force", "git.push-delete", "git.push-mirror",
+    "git.branch-force-delete", "git.checkout-force", "git.switch-force", "git.switch-discard-changes",
+    "git.restore-unstaged", "git.restore-worktree", "git.rm-force", "git.stash-drop", "git.stash-clear", "git.tag-delete",
+    "git.merge-abort", "git.rebase-abort", "git.reflog-delete", "git.worktree-remove-force",
+    "rm.recursive-force-cwd-self", "rm.recursive-force-home-cwd", "rm.recursive-force-outside-cwd",
+    "find.delete", "find.exec-rm-recursive-force", "shred.target"
+  ] | map({(.): "off"}) | add)}}'
 
 # pi-mcp.json has the owner's MCP servers. One with a web address is left out while it doesn't answer, and one with
 # `onlyWith` in a project whose .mcp.json doesn't have that text: Pi would show an error at every start. Switched off

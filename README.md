@@ -158,8 +158,8 @@ shows one group. Smart-TV skills also share the `smarttv` tag and React gates th
 - `cleanup-local-windows` — free disk on the Windows host; deletes user caches/build output, hands off admin steps.
 - `setup-wsl` — one-time WSL machine setup: `.wslconfig` RAM/disk limits, systemd + fstrim; merges into existing
   config, hands off sudo steps.
-- `setup-pi` — the Pi coding agent in one folder, in a sandbox that shows it only the project; Claude or local Ollama
-  models, plugins and MCP servers of your choice; asks first, explains, then offers a check.
+- `setup-pi` — the Pi coding agent in one folder, in a sandbox where it changes only the project and reads the ones next
+  to it; Claude or local Ollama models, plugins and MCP servers of your choice; asks first, explains, then offers a check.
 - `container-setup` — keep Docker, Podman and Buildah from filling the disk; build with whichever is installed; check
   that images are multi-stage, small and carry no `.env`, appsettings or other config.
 - `upgrade-linux` — upgrade Ubuntu/Debian (WSL or not) to the latest LTS in order, with a read-only pre-flight check

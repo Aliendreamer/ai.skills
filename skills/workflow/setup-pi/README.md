@@ -4,9 +4,9 @@
 setup starts it on your machine inside a sandbox
 ([bubblewrap](https://github.com/containers/bubblewrap)):
 
-- It sees the project you start it in, and none of your other files: no SSH keys,
-  no Windows drives, no Docker unless you ask for it. Its own home folder is
-  `~/projects/pi/home`.
+- It can change the project you start it in, and read the other projects in
+  `~/projects`. It sees none of your other files: no SSH keys, no Windows drives,
+  no Docker unless you ask for it. Its own home folder is `~/projects/pi/home`.
 - It follows the file rules that you and the project have for Claude Code.
 - It shares your network, so every `localhost` address that works for you works
   for Pi, and you can open what it starts.
@@ -44,6 +44,7 @@ It needs Linux or WSL2.
    | `SEARXNG_BASE_URL` | A SearXNG for web search, if you have one |
    | `PI_DOCKER` | `1` gives Pi your Docker at every start. First read [what that opens](#docker) |
    | `PI_DOTNET`, `PI_NODE`, `PI_PYTHON` | `0` switches one off, see [Languages](#languages) |
+   | `PI_SIBLINGS` | `0` hides the other projects, see [below](#what-pi-can-reach) |
    | Anything else | Keys for your MCP servers, see [below](#mcp-servers) |
 
 4. Look through the lists in [Your own changes](#your-own-changes). Then install,
@@ -85,8 +86,10 @@ new ones.
 | Task | Command |
 | --- | --- |
 | Code in a project | `cd ~/projects/<project>`, then `pi` |
-| Work across projects | `cd ~/projects`, then `pi` |
+| Change several projects | `cd ~/projects`, then `pi` |
+| Leave the other projects out, for this start only | `PI_SIBLINGS=0 pi` |
 | Continue the last chat | `pi -c` |
+| Let Pi work until something is true | `/goal all tests pass`, see [Goals](#goals) |
 | Give Pi Docker, for this start only | `PI_DOCKER=1 pi`, see [Docker](#docker) |
 | Leave Docker out, for this start only | `PI_DOCKER=0 pi` |
 
@@ -100,13 +103,41 @@ git worktree add ../<project>-2 -b second-task
 cd ../<project>-2 && pi
 ```
 
+## Goals
+
+`/goal` keeps Pi working until something is true, like in Claude Code:
+
+```text
+/goal all tests in test/auth pass and lint is clean, stop after 10 turns
+/goal the login page works on mobile --check "npm test"
+```
+
+- Each time Pi is about to stop, a small model reads the conversation and decides:
+  met, not yet, or impossible. After "not yet", Pi goes on with the reason. With
+  Claude that model is Haiku. With a local model it is that same model, so nothing
+  leaves your machine.
+- That model runs nothing, so it can only judge what Pi showed. A command after
+  `--check`, in quotes, has to succeed first. It runs in Pi's sandbox without a
+  question, because you wrote it.
+- It ends when the goal is met or can't be reached, after 20 turns or the number
+  you give, after an error, or when you press Escape. `/goal clear` stops it too, but
+  lets Pi finish its answer.
+- `/goal` alone shows the goal, the turns and what was missing last time. The line
+  at the bottom shows `goal 3/20`.
+- Pi still asks before destructive commands, and waits for you there.
+- A goal is not saved: it is gone when you close Pi or start another session.
+
 ## What Pi can reach
 
 | | |
 | --- | --- |
 | Read and write | The project and Pi's own home folder, which also has its own package caches |
-| Read only | The system (`/usr`, `/etc`, `/sys`, `/snap`, `/nix`), your Node, .NET, `~/.local/bin` and Claude Code with its downloaded plugins, Pi's plugins, and your git settings and global ignore list, without passwords, tokens and signing |
+| Read only | The other projects in `~/projects`, and `~/projects/pi`. The system (`/usr`, `/etc`, `/sys`, `/snap`, `/nix`), your Node, .NET, `~/.local/bin` and Claude Code with its downloaded plugins, Pi's plugins, and your git settings and global ignore list, without passwords, tokens and signing |
 | Hidden | Everything else: the rest of your home folder, other disks, `/mnt`, `/srv`, `/var`, Docker, `config.conf` |
+
+In the other projects, the same files are hidden as when you start Pi there. If `pi`
+can't work out which, for example because a settings file isn't valid JSON, it
+leaves that project out and says so.
 
 The rules come from `.claude/settings.json` and `settings.local.json` of the
 project, and of every project in it or around it. Your own
@@ -149,6 +180,8 @@ What stays open:
   in the project's settings or in `pi-hidden.txt`.
 - **What was ever committed can be read,** hidden or not: `git show HEAD:.env`.
   Take a secret out of git and replace it.
+- **From one project, Pi can read the others,** except their hidden files.
+  `PI_SIBLINGS=0` turns that off.
 - **All projects share Pi's home folder.** From one project, Pi can read the
   chats of the others, and leave an extension or a setting that also counts
   there. For a project that must stay apart, install a second one with
@@ -177,9 +210,11 @@ What stays open:
 also the ones that are hidden here. So save it only if you trust every project
 you start Pi in. `pi` says at each start that Docker is open.
 
-`pi-permissions.json` makes Pi ask before each `docker` command. That catches
-mistakes, but it is no lock: a script or a test reaches Docker without that
-command. It works with Docker at `/run/docker.sock`. If you saved the choice and
+`pi-permissions.json` makes Pi ask before a `docker` command that removes things,
+not before others, such as one that opens your files in a container. To be asked
+before each one, put `"docker *": "ask"` at the end of its `bash` list. It is no
+lock: a script or a test reaches Docker without that command. It works with Docker
+at `/run/docker.sock`. If you saved the choice and
 Docker isn't running, Pi starts without it. MCP servers of a project that start
 with `docker` stay off.
 
@@ -245,12 +280,17 @@ would send usage data to Google; `pi-start.sh` turns that off.
 `/ponytail lite`, `full`, `ultra` or `off` sets how hard Pi tries to write less
 code.
 
-`pi-permissions.json` holds the commands and files Pi may not use, such as
-`rm -rf` and `git push --force`. A rule you save from Pi's own question stays on
-that machine.
+`pi-permissions.json` holds the commands that Pi asks about first: those that
+destroy something, such as `rm -rf`, `git reset --hard` and `git push --force`.
+Pi also asks before a command that hides another one, such as `bash -c`, `sudo` and
+`xargs`; that is built in. Everything else runs without a question. A rule you save
+from Pi's own question stays on that machine.
 
 `cc-safety-net` adds what a list can't: it blocks `.env` files and SSH keys,
-scripts piped from the internet, and destructive commands hidden inside others.
+scripts piped from the internet, and destructive commands hidden in a script. It
+can't ask, so `pi-start.sh` switches off its rules for the commands that Pi asks about.
+It still blocks deleting all of your home or a `.git`, writing to disks, and
+`git checkout` of files, for which Pi can use `git restore`.
 The helper agents Pi starts have both guards too. Helpers that run in another
 program, such as Claude Code, can't load them, so Pi refuses to start those.
 Both catch mistakes. What Pi can't reach at all is up to the sandbox.
@@ -414,7 +454,8 @@ To remove Pi, delete `~/projects/pi` and the link `~/.local/bin/pi`.
 | A local model is missing in `/model` | It needs tool support and the large context. Add it to `PI_MODEL` and start Pi again |
 | A local model is very slow | It doesn't fit on the GPU with 64k context. Choose a smaller one |
 | An MCP server is missing | It must answer when Pi starts. With `onlyWith`, the project's `.mcp.json` must have that text |
-| Pi can't write to a folder outside the project | That is the sandbox. Start Pi in the folder above both |
+| Pi can't write in another project | It can only read there. Start Pi in the folder above both |
+| "starts without ..." another project | The line above it says why. Fix that, or start Pi there to see it again |
 | "Package not found" outside Pi, after Pi built a .NET project | Run `dotnet restore`: Pi keeps its packages in its own home folder |
 
 Read more about Pi:

@@ -26,7 +26,9 @@ a short plan in the chat instead. Never set up OpenSpec in a project without ask
   you start, so stop those when you are done.
 - `playwright-cli`, if installed, opens web pages, also the user's running apps.
   Log in only with a test user.
-- You see this project, not the user's home folder. The project's settings hide
+- You can change this project, and read the user's other projects next to it, such as
+  `../<name>`. They are read-only: to change one, ask the user to start you there. You
+  don't see the rest of the user's home folder. The projects' settings hide
   some files, such as `.env`: you can't open them, and git may show them as changed.
   Leave them out of commits, so add files by name.
 - There is no Docker here, unless `PI_DOCKER` is 1 in your environment. Then use it
@@ -38,6 +40,6 @@ a short plan in the chat instead. Never set up OpenSpec in a project without ask
 - Discuss first. Change files only after the user agrees to what you'll build.
 - Commit only when the user says so. You can't push: there are no git
   credentials here.
-- Some commands and files are blocked, and reaching outside the folder you were
-  started in needs the user's approval. When something is refused, say so and
+- Commands that destroy something need the user's approval, and some commands and
+  files are blocked. When something is refused, say so and
   carry on with the rest. Don't look for another way to do the same thing.

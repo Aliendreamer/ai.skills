@@ -1,6 +1,6 @@
 ---
 name: setup-pi
-description: "Use when installing, changing, checking or removing the Pi coding agent (pi.dev) on a Linux or WSL2 machine: sets it up in ~/projects/pi inside a bubblewrap sandbox that shows Pi only the project it starts in, with Claude or local Ollama models, plugins, MCP servers and files to hide. Asks what to set up, explains each step before doing it, and offers the checks. Trigger terms - setup pi, install pi, pi coding agent, pi sandbox, pi check, pi plugins, pi-hidden, pi config.conf."
+description: "Use when installing, changing, checking or removing the Pi coding agent (pi.dev) on a Linux or WSL2 machine: sets it up in ~/projects/pi inside a bubblewrap sandbox where Pi can change only the project it starts in and read the ones next to it, with Claude or local Ollama models, plugins, MCP servers and files to hide. Asks what to set up, explains each step before doing it, and offers the checks. Trigger terms - setup pi, install pi, pi coding agent, pi sandbox, pi check, pi plugins, pi-hidden, pi config.conf."
 disable-model-invocation: false
 user-invocable: true
 metadata:
@@ -47,14 +47,18 @@ read the part you need, not all of it.
    | MCP servers Pi should have, and in which projects | `pi-mcp.json` |
    | Docker in Pi: never, for one start when needed (`PI_DOCKER=1 pi`), or always. Suggest never | `config.conf` |
    | .NET, Node.js, Python: which may Pi use? Suggest the ones that are installed | `config.conf` |
+   | May Pi read the other projects next to its folder (`~/projects`)? Read-only, without the files their rules hide | `config.conf` |
    | Plugins to leave out or add. Show the list with a few words on each | `pi-plugins.txt` |
 
 3. **Explain, then wait for a yes.** Say in plain words what will happen:
    - what goes where: about 1 GB in that folder, and one link, `~/.local/bin/pi`
-   - what Pi can reach: the project it starts in, the network and `localhost`. What it can't: the rest of the home
-     folder, other disks, Windows drives, Docker
-   - what stays open: a secret in a project that no rule names, one that was ever committed, the keys Pi runs with, and
-     the chats of other projects, because all share one home folder
+   - what Pi can reach: the project it starts in, the other projects next to its folder (only to read, and not with
+     `PI_SIBLINGS=0`), the network and `localhost`. What it can't: the rest of the home folder, other disks, Windows
+     drives, Docker
+   - when Pi asks: before commands that destroy something, such as `rm -rf` or `git reset --hard`. The rest runs without
+     a question
+   - what stays open: a secret in any of these projects that no rule names, one that was ever committed,
+     the keys Pi runs with, and the chats of other projects, because all share one home folder
    - what the user has to do: packages that need `sudo`, and the token
 
    If they want Docker in Pi, say before the yes that it opens the whole machine, also the hidden files: for that
@@ -66,7 +70,8 @@ read the part you need, not all of it.
 5. **Fill in.** Write the agreed changes to the lists. For `config.conf`, tell the user which lines to set. For Claude
    that is: run `claude setup-token` and paste what it prints after `CLAUDE_CODE_OAUTH_TOKEN=`. For a local model:
    `ollama pull <model>`; it must support tools. The choices from step 2 are `1` or `0` after `PI_DOCKER=`, `PI_DOTNET=`,
-   `PI_NODE=` and `PI_PYTHON=`. An older `config.conf` doesn't have these lines: the user adds the ones they want to change.
+   `PI_NODE=`, `PI_PYTHON=` and `PI_SIBLINGS=`. An older `config.conf` doesn't have these lines: the user adds
+   the ones they want to change.
 
 6. **Install.** `<folder>/install_pi.sh`. If it stops, show the message, fix the cause and run it again: it continues
    with what is already there.
@@ -78,8 +83,9 @@ read the part you need, not all of it.
    Explain every `FAIL` with its cause and the fix. Don't call the setup done while one is open, unless the user chose to
    leave it.
 
-8. **Show how to go on.** `cd <project> && pi`, `pi -c` for the last chat, `/trust` once in a project with skills. All
-   later changes happen in the folder: settings and rules count at the next start, the plugin list after `pi install`.
+8. **Show how to go on.** `cd <project> && pi`, `pi -c` for the last chat, `/goal <what must be true>` to let Pi work
+   until it is, `/trust` once in a project with skills. All later changes happen in the folder: settings and rules
+   count at the next start, the plugin list after `pi install`.
 
 ## Change, update, remove
 

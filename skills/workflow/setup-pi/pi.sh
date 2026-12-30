@@ -4,12 +4,13 @@
 #   pi [...]      start Pi in the current project
 #   pi check      try from inside what must work and what must be hidden
 #   pi install    run install_pi.sh, after a change in the plugin list
+#   PI_SIBLINGS=0 pi [...]  without the other projects, for this start
 #   PI_DOCKER=1 pi [...]    with Docker, for this start. That is access to the whole machine. To keep it: config.conf
 #
-# bubblewrap limits the files of Pi and of everything it starts. It sees the system read-only and the project; your
-# home folder is replaced by its own. pi-hidden.txt and your own ~/.claude/settings.json hide files in every project,
-# `denyRead` and `Read(...)` in a project's .claude/settings.json only there. The network is not limited, so your
-# localhost works as usual.
+# bubblewrap limits the files of Pi and of everything it starts. It sees the system read-only, the project, and
+# read-only the other projects next to this folder; your home folder is replaced by its own. pi-hidden.txt and your own
+# ~/.claude/settings.json hide files in every project, `denyRead` and `Read(...)` in a project's .claude/settings.json
+# only there. The network is not limited, so your localhost works as usual.
 #
 # Pi can write in the project, so nothing found there may open a folder outside it, or run outside the sandbox.
 set -euo pipefail
@@ -30,7 +31,7 @@ if ! cmp -s "$here/pi-plugins.txt" "$tools/pi-plugins.txt"; then
 fi
 [[ -f $config ]] || { echo "pi: $config is missing. $here/install_pi.sh makes a new one" >&2; exit 1; }
 # What the owner chose for Pi, 1 or 0: in config.conf, or in front of `pi` for one start.
-declare -A use=([PI_DOCKER]=0 [PI_DOTNET]=1 [PI_NODE]=1 [PI_PYTHON]=1)
+declare -A use=([PI_DOCKER]=0 [PI_DOTNET]=1 [PI_NODE]=1 [PI_PYTHON]=1 [PI_SIBLINGS]=1)
 choose() { # name, value, where it is from
   case $2 in
     '') ;;
@@ -64,6 +65,18 @@ if [[ $HOME/ == "${project%/}"/* || $project == "$HOME"/.* || $project/ == "$her
   echo "pi: start it in a project, not in $project" >&2
   exit 1
 fi
+# The other projects in the folder that this one is in, if the project is in there too. This script, started in each of
+# them, lists what the rules hide there (PI_LIST_HIDDEN). It takes a while, so it runs next to the search in the project.
+shelf=${here%/*}
+[[ ${use[PI_SIBLINGS]} == 1 && ! ${PI_LIST_HIDDEN:-} && $project == "$shelf"/* && $HOME/ != "$shelf"/* ]] || shelf=
+siblings=() lists=() folders=()
+[[ ! $shelf ]] || folders=("$shelf"/{*,.[!.]*}/)
+for folder in "${folders[@]}"; do
+  folder=${folder%/}
+  [[ ! -L $folder && $folder != "$project" && $folder != "$here" ]] || continue
+  exec {list}< <(cd "$folder" && HOME=$home_link PATH=$user_path PI_DOCKER=0 PI_LIST_HIDDEN=1 "$here/pi.sh")
+  siblings+=("$folder") lists+=("$list")
+done
 
 # Of the system only these folders. Whatever else is at the top, such as other disks, stays out.
 args=()
@@ -361,6 +374,13 @@ if ((${#hidden[@]} > 2000)); then # each one takes time, and bubblewrap has a li
   exit 1
 fi
 
+if [[ ${PI_LIST_HIDDEN:-} ]]; then # for the other projects, see above
+  # A rule with a wildcard for all of this one, such as ~/projects/old*: also its .git, where the search doesn't look.
+  if ((${#both[@]})) && [[ $(find "$project" -maxdepth 0 \( "${both[@]:1}" \)) ]]; then closed+=("$project"); fi
+  printf '%s\0' "${hidden[@]}" "${closed[@]}" complete
+  exit
+fi
+
 # The tools you already have, read-only.
 [[ ${use[PI_DOTNET]} == 1 ]] && dotnet=$(type -P dotnet) && dotnet=$(readlink -f "$dotnet") || dotnet=
 node=$(cd / && node -p process.execPath) || { echo "pi: Node doesn't start" >&2; exit 1; }
@@ -406,6 +426,27 @@ for name in cache installed_plugins.json; do
   args+=(--ro-bind-try "$HOME/.claude/plugins/$name" "/opt/claude-plugins/$name")
 done
 
+# The other projects, before the project itself, which comes on top. One without a complete list of what to hide stays
+# out. Pi can't rename anything in there, so nothing needs to be pinned.
+others=() others_closed=()
+[[ ! $shelf ]] || args+=(--tmpfs "$shelf" --ro-bind "$here" "$here" --ro-bind /dev/null "$config")
+for i in "${!siblings[@]}"; do
+  list=${lists[i]}
+  mapfile -d '' found_there <&"$list"
+  exec {list}<&-
+  if [[ ${found_there[*]: -1} != complete ]]; then
+    echo "pi: starts without ${siblings[i]}, because it can't tell what to hide in there" >&2
+    continue
+  fi
+  args+=(--ro-bind "${siblings[i]}" "${siblings[i]}")
+  for file in "${found_there[@]}"; do
+    [[ $file == "$shelf"/* && $file/ != "$project"/* && $file != "$here"/* && -e $file ]] || continue
+    if [[ -d $file ]]; then others_closed+=("$file"); else others+=("$file"); fi
+  done
+done
+# A rule of one project can name a file in another, so only when all of them are there.
+for file in "${others[@]}"; do args+=(--ro-bind /dev/null "$file"); done
+for folder in "${others_closed[@]}"; do args+=(--tmpfs "$folder"); done
 args+=(--bind "$project" "$project")
 [[ $common ]] && args+=(--bind "$common" "$common") # of a worktree, see above
 declare -A pinned=() seen=()
@@ -439,6 +480,8 @@ for folder in "${closed[@]}"; do # a project in this one that hides all of itsel
   pin "$folder"
   args+=(--tmpfs "$folder" --remount-ro "$folder")
 done
+# Only now: the project could be in one of these.
+for folder in ${shelf:+"$shelf"} "${others_closed[@]}"; do args+=(--remount-ro "$folder"); done
 args+=(--remount-ro /)
 # Pi can write in its home. A link that it left there could lead something that is mounted above to another place.
 declare -A checked=()
@@ -477,7 +520,7 @@ if [[ $* == check ]]; then
       [[ -e $private/${file#"$HOME"/} ]] || { keys+=("$file"); break; }
     done
   done
-  start=(bash /opt/agents/pi-check.sh "${keys[@]}" "${!seen[@]}" "${closed[@]}")
+  start=(bash /opt/agents/pi-check.sh "${keys[@]}" "${!seen[@]}" "${closed[@]}" "${others[@]}" "${others_closed[@]}")
 fi
 # The settings go through a pipe, not as arguments: other users of this machine could see the token in the list of
 # processes. `env -i` drops everything else, also names that bash can't.

@@ -67,28 +67,17 @@ read, and the message SHALL name the line number, not its content.
 - **WHEN** line 9 of `config.conf` has an opening quote and no closing one
 - **THEN** Pi does not start, and the message names line 9 without showing its value
 
-### Requirement: The sandbox shows only the project
+### Requirement: The sandbox shows only the projects
 
-Pi SHALL see the project it starts in, named folders of the system and its own tools read-only, and its own home folder. It
-SHALL NOT see the rest of the user's home folder, other disks, Windows drives, passwords in the user's git settings or,
-unless the user asks for it, the Docker socket. No program from a folder where Pi can write SHALL run outside the sandbox. The setup's own folder and the project's rule files
-SHALL be read-only for it.
+Pi SHALL see the project it starts in, its own home folder and, read-only, the other projects, named folders of the system and
+its own tools. It SHALL NOT see the rest of the user's home folder, other disks, Windows drives, passwords in the user's git
+settings or, unless the user asks for it, the Docker socket.
 
 #### Scenario: Started in the home folder
 
 - **WHEN** the user starts `pi` in the home folder or above it, also when `HOME` is a link, in a system folder, on a Windows
   drive or in a Windows profile
 - **THEN** it refuses
-
-#### Scenario: A planted link
-
-- **WHEN** Pi's own home has a link where the sandbox mounts something
-- **THEN** `pi` does not start and the message names the link
-
-#### Scenario: A planted program
-
-- **WHEN** the PATH has a folder of a project, and Pi left a `jq` there
-- **THEN** `pi` starts the one of the system
 
 #### Scenario: Docker for one start
 
@@ -106,6 +95,60 @@ SHALL be read-only for it.
 
 - **WHEN** `dotnet` is not installed
 - **THEN** no other folder is opened in its place
+
+### Requirement: Nothing of Pi runs outside the sandbox
+
+No program from a folder where Pi can write SHALL run outside the sandbox. The setup's own folder and the project's rule files
+SHALL be read-only for it.
+
+#### Scenario: A planted link
+
+- **WHEN** Pi's own home has a link where the sandbox mounts something
+- **THEN** `pi` does not start and the message names the link
+
+#### Scenario: A planted program
+
+- **WHEN** the PATH has a folder of a project, and Pi left a `jq` there
+- **THEN** `pi` starts the one of the system
+
+### Requirement: The other projects are read-only
+
+When the project is in the folder that the setup's folder is in, Pi SHALL be able to read the other projects there and SHALL
+NOT be able to change them. In each, the files that are hidden when `pi` starts there SHALL be hidden. A project for which that
+can't be determined SHALL be left out, with a message. Loose files and links in that folder SHALL NOT be shown. `PI_SIBLINGS=0`,
+in `config.conf` or for one start, SHALL leave all of them out.
+
+#### Scenario: Reading another project
+
+- **WHEN** `pi` starts in `~/projects/a` and Pi reads a file in `~/projects/b`
+- **THEN** it gets the content, unless a rule of `b` or of the user hides that file
+- **AND** it can't write there
+
+#### Scenario: Another project with broken rules
+
+- **WHEN** the settings of `~/projects/b` aren't valid JSON
+- **THEN** `pi` starts in `~/projects/a` without `b` and says so
+
+#### Scenario: Without the other projects
+
+- **WHEN** the user runs `PI_SIBLINGS=0 pi`
+- **THEN** Pi sees only the project it starts in
+
+### Requirement: Questions only before destructive commands
+
+Pi SHALL ask before a command that destroys files, git work, or Docker data, and before one that hides another command. Other
+commands, and reading outside the project, SHALL run without a question. A rule of the second guard SHALL be off only for
+commands that Pi asks about.
+
+#### Scenario: A destructive git command
+
+- **WHEN** Pi runs `git -C ../x reset --hard`
+- **THEN** the user is asked, and it runs only after a yes
+
+#### Scenario: A command that only looks destructive
+
+- **WHEN** Pi runs `git push -u origin my-feature` or `git restore --staged a.ts`
+- **THEN** it runs without a question
 
 ### Requirement: The owner chooses the languages
 
@@ -208,6 +251,32 @@ with the same text as an earlier one SHALL become a short note.
 
 - **WHEN** Pi runs `grep -rn foo src` in bash
 - **THEN** it gets the result and a hint to use its own tool next time, and no error is shown
+
+### Requirement: Working until a goal is met
+
+`/goal <text>` SHALL make Pi go on until a model of the provider in use judges from the conversation that the goal is met. A
+command given with `--check` SHALL have to succeed first. A goal SHALL end when it is met, when it can't be reached, at its limit
+of turns (20, or the number in "stop after N turns"), on an error, on Escape and on `/goal clear`, with a message that says why.
+
+#### Scenario: Not met yet
+
+- **WHEN** Pi is about to stop and the model says that two tests still fail
+- **THEN** Pi goes on, with that reason
+
+#### Scenario: A check that fails
+
+- **WHEN** the goal has `--check "npm test"` and that command fails
+- **THEN** Pi goes on with the end of its output, and the model isn't asked
+
+#### Scenario: Escape during a long check
+
+- **WHEN** the user presses Escape while the check runs
+- **THEN** the command is stopped and the goal ends
+
+#### Scenario: A local model
+
+- **WHEN** Pi works with a local model
+- **THEN** that same model is the judge, and the conversation isn't sent to another provider
 
 ### Requirement: A check from the inside
 

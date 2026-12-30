@@ -67,6 +67,8 @@ PI_DOCKER=0
 PI_DOTNET=1
 PI_NODE=1
 PI_PYTHON=1
+# Whether Pi can read the other projects next to its folder. It never sees the files that their rules hide.
+PI_SIBLINGS=1
 EOF
   echo "install_pi: made a new $here/config.conf. Fill it in" >&2
 fi

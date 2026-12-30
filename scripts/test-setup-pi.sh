@@ -58,12 +58,13 @@ pi_starts_with_our_setup() {
   want=$(printf '%s\n' --append-system-prompt "$agents/pi-instructions.md" --exclude-tools mcp -c)
   [[ $got == "$want" ]] || { diff <(echo "$want") <(echo "$got"); return 1; }
   [[ $(readlink "$home/.pi/agent/npm") == "$tmp/start/plugins" ]] &&
-    jq -e --arg dir "$agents" '.extensions == [$dir + "/pi-ollama.ts", $dir + "/pi-claude-skills.ts", $dir + "/pi-guard-subagents.ts", $dir + "/pi-use-tools.ts", $dir + "/pi-statusline.ts",
+    jq -e --arg dir "$agents" '.extensions == [$dir + "/pi-ollama.ts", $dir + "/pi-claude-skills.ts", $dir + "/pi-guard-subagents.ts", $dir + "/pi-use-tools.ts", $dir + "/pi-goal.ts", $dir + "/pi-statusline.ts",
     "-builtin:mcp"]' \
     "$home/.pi/agent/settings.json" &&
     diff <(jq . "$agents/pi-permissions.json") \
       <(jq . "$home/.pi/agent/extensions/pi-permission-system/config.json") &&
     jq -e '.secret_protection.deny_paths == ["/srv/my projects/config.conf"]' "$home/.cc-safety-net/policy.json" &&
+    jq -e '.destructive_command_protection.overrides | length > 20 and all(. == "off")' "$home/.cc-safety-net/policy.json" &&
     jq -e '.providers == {"claude-cli": ["CLAUDE.md"], "ollama": ["CLAUDE.md"]}' "$home/.pi/agent/agent-guidance.json" &&
     jq -e '.enabledModels == ["claude-cli/m", "ollama/a:1b-64k", "claude-cli/x:high"] and .theme == "mine" and
       (has("defaultProvider") or has("defaultModel") | not)' "$home/.pi/agent/settings.json" &&
@@ -336,12 +337,26 @@ EOF
     { echo "       the programs open too much"; return 1; }
   rm "$home/.local/bin/node"
   out=$(run_pi "$app/src")
-  # Nothing else: no folder that `allowWrite` names, not what no rule names, not another project. Of the system not
-  # everything. Pi's home, the project and the folders above a file with a rule (so that they can't be renamed), each
+  # Nothing else: no folder that `allowWrite` names, not what no rule names. Of the system not everything. Pi's home, the project and the folders above a file with a rule (so that they can't be renamed), each
   # once: a second time would cover what is mounted in it.
   [[ $(sed -n 's/^--bind [^ ]* //p' <<<"$out" | sort | xargs) == $(printf '%s\n' "$home" "$app" "$app"/{.claude,secrets,src,src/Config,deep,deep/a,deep/a/b} | sort | xargs) ]] &&
-    ! grep -qE -- '^--(ro-)?bind (/|/home|/mnt|/var|/srv|/media|/opt|/run|/tmp) ' <<<"$out" && ! grep -qF -- "$home/projects/other" <<<"$out" &&
+    ! grep -qE -- '^--(ro-)?bind (/|/home|/mnt|/var|/srv|/media|/opt|/run|/tmp) ' <<<"$out" &&
     ! grep -qE -- '/dev/null .*(ok\.txt|b\.key|node_modules)' <<<"$out" || { echo "       too much is open or hidden"; return 1; }
+  # The other project is there, read-only and without what its rules hide. The project itself comes after it, on top.
+  while read -r line; do
+    grep -qxF -- "$line" <<<"$out" || { echo "       the other project, missing: $line"; return 1; }
+  done <<EOF
+--tmpfs $home/projects
+--ro-bind $home/projects/other $home/projects/other
+--ro-bind /dev/null $home/projects/other/other.key
+--ro-bind /dev/null $home/projects/other/deep/er/other.key
+--ro-bind /dev/null $pi/config.conf
+--remount-ro $home/projects
+EOF
+  [[ $(grep -nxF -- "--bind $app $app" <<<"$out" | cut -d: -f1) -gt $(grep -nxF -- "--ro-bind $home/projects/other $home/projects/other" <<<"$out" | cut -d: -f1) ]] ||
+    { echo "       the project isn't on top"; return 1; }
+  out=$(PI_SIBLINGS=0 run_pi "$app/src") && ! grep -qF -- "$home/projects/other" <<<"$out" && ! grep -qxF -- "--tmpfs $home/projects" <<<"$out" ||
+    { echo "       PI_SIBLINGS=0 shows another project"; return 1; }
   # Started above the projects, the rules of each one apply, and the passwords stay hidden.
   out=$(run_pi "$home/projects") || { echo "$out"; return 1; }
   grep -qxF -- "--ro-bind /dev/null $app/.env" <<<"$out" &&
@@ -352,10 +367,11 @@ EOF
   out=$(run_pi "$home/projects") || { echo "$out"; return 1; }
   grep -qxF -- "--ro-bind /dev/null $app/.env" <<<"$out" || { echo "       rules under a .git"; return 1; }
   mv "$home/projects/.git" "$tmp/sandbox/moved"
-  # A project inside a project: the rules of the outer one still apply, and it stays closed.
+  # A project inside a project: the rules of the outer one still apply, and it can only be read.
   git init -q "$app/src/inner" && touch "$app/src/inner/.env"
   out=$(run_pi "$app/src/inner") || { echo "$out"; return 1; }
-  grep -qxF -- "--ro-bind /dev/null $app/src/inner/.env" <<<"$out" && ! grep -qE -- "^--(ro-)?bind [^ ]+ $app(/\.claude.*|/\.env)?\$" <<<"$out" ||
+  grep -qxF -- "--ro-bind /dev/null $app/src/inner/.env" <<<"$out" && grep -qxF -- "--ro-bind /dev/null $app/.env" <<<"$out" &&
+    grep -qxF -- "--ro-bind $app $app" <<<"$out" && ! grep -qE -- "^--bind [^ ]+ $app(/\.claude.*)?\$" <<<"$out" ||
     { echo "       a project in a project"; return 1; }
   # The owner's own list, for every project. Pi's own programs are left alone.
   mkdir -p "$app/src/certs/private" "$pi/tools/x"
@@ -489,6 +505,18 @@ pi_is_closed_in() {
   [[ $out == *key=visible*x && $out != *secret* ]] || { echo "$out"; return 1; }
   ! grep -qxE 'srv|media|root|boot|init' <<<"$out" && ! grep '^found ' <<<"$out" | grep -qvE '/resolv\.conf$|/var/(cache/fontconfig|lib/ca-certificates)/' || { echo "       too much of the system: $out"; return 1; }
   [[ -z $(inside 'touch /x /usr/x /etc/x /opt/agents/x .claude/settings.json 2>/dev/null && echo written') ]] || { echo "       can write outside"; return 1; }
+  # The other projects: to read, without what their rules hide, and never to write. Not loose files or links next to them.
+  local shelf=$home/projects
+  mkdir -p "$shelf/near/.claude" "$shelf/near/sub" "$shelf/bad/.claude" "$shelf/shut/.claude" && ln -s "$home/.ssh" "$shelf/link" && echo secret >"$shelf/loose"
+  echo open >"$shelf/near/a" && echo secret | tee "$shelf/near/k.key" "$shelf/near/sub/k.key" "$shelf/bad/a" >"$shelf/shut/a"
+  echo '{"permissions":{"deny":["Read(**/*.key)"]}}' >"$shelf/near/.claude/settings.json"
+  echo '{oops' >"$shelf/bad/.claude/settings.json" && echo '{"permissions":{"deny":["Read(./**)"]}}' >"$shelf/shut/.claude/settings.json"
+  out=$(inside 'cd ..; cat near/a near/k.key near/sub/k.key bad/a shut/a loose link/id pi/config.conf; touch near/x x pi/x && echo written; mv near/sub near/sub2 && echo moved; echo done')
+  [[ $out == open$'\n'done ]] || { echo "       the other projects: $out"; return 1; }
+  out=$(cd "$app" && HOME=$home PATH="$home/.bin:$PATH" "$pi/pi.sh" true 2>&1)
+  [[ $out == *"without $shelf/bad"* && $out == *"without $shelf/shut"* && $out != *"without $shelf/near"* ]] || { echo "       doesn't say what it leaves out: $out"; return 1; }
+  out=$(PI_SIBLINGS=0 inside 'cat ../near/a; echo done') && [[ $out == done ]] || { echo "       PI_SIBLINGS=0: $out"; return 1; }
+  rm "$shelf/link" "$shelf/loose" && mv "$shelf/near" "$shelf/bad" "$shelf/shut" "$tmp/sandbox/"
   # Your git settings, for this project, without passwords.
   out=$(inside 'git config user.name; git config user.email; git config alias.st; cat ~/.gitconfig')
   [[ $out == 'a "b" \c'$'\n'work@example.com$'\n'status* && $out != *secret* ]] || { echo "       git settings: $out"; return 1; }
@@ -855,18 +883,261 @@ JS
   node "$d/test.mjs"
 }
 check "Pi has the status line of Claude Code" pi_has_statusline
+# /goal: Pi goes on until a small model says that the goal is met. The judge and Pi itself are stubs, a check really runs.
+pi_reaches_goals() {
+  local d=$tmp/goal
+  mkdir -p "$d/node_modules/@earendil-works/"{pi-coding-agent,pi-tui}
+  cp pi-goal.ts "$d/" || return 1
+  echo '{"name":"@earendil-works/pi-tui","type":"module","exports":"./index.js"}' >"$d/node_modules/@earendil-works/pi-tui/package.json"
+  echo 'export const matchesKey = (data, key) => data === { escape: "\x1b" }[key];' >"$d/node_modules/@earendil-works/pi-tui/index.js"
+  echo '{"name":"@earendil-works/pi-coding-agent","type":"module","exports":"./index.js"}' >"$d/node_modules/@earendil-works/pi-coding-agent/package.json"
+  echo 'export const serializeConversation = (messages) => messages.map((m) => m.content).join("\n");' >"$d/node_modules/@earendil-works/pi-coding-agent/index.js"
+  cat >"$d/test.mjs" <<'JS'
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import extension from "./pi-goal.ts";
+const haiku = { provider: "claude-cli", id: "claude-haiku-5-5" }, sonnet = { provider: "claude-cli", id: "claude-sonnet-5-6" };
+const local = { provider: "ollama", id: "a-64k" };
+// A session with a judge that gives these answers, one after the other.
+function session(answers = [], model = sonnet) {
+  const on = {}, sent = [], notes = [], asked = [], ran = [];
+  const keys = new Set(); // who listens to the keyboard
+  let command, status, busy = false, waited = 0;
+  extension({
+    on: (event, handler) => (on[event] = handler),
+    registerCommand: (name, options) => (assert.equal(name, "goal"), (command = options.handler)),
+    sendUserMessage: (text, options) => (sent.push([text, options]), setTimeout(() => (busy = true), 250)),
+    exec: (program, args, { cwd, signal }) => new Promise((done) => {
+      ran.push(args.at(-1));
+      let stdout = "", killed = false;
+      const child = spawn(program, args, { cwd });
+      child.stdout.on("data", (data) => (stdout += data));
+      signal?.addEventListener("abort", () => (killed = true, child.kill()));
+      child.on("close", (code) => done({ code: code ?? 143, stdout, stderr: "", killed }));
+    }),
+  });
+  const ctx = {
+    cwd: import.meta.dirname, model, isIdle: () => !busy, hasPendingMessages: () => false,
+    ui: {
+      notify: (text, type) => notes.push(text), setStatus: (key, text) => (status = text),
+      onTerminalInput: (handler) => (keys.add(handler), () => keys.delete(handler)),
+    },
+    // Pi is only busy a moment after it got a message, and until then there is nothing to wait for.
+    mode: "tui", waitForIdle: async () => void (busy && waited++),
+    modelRegistry: {
+      getAvailable: () => [sonnet, haiku, local],
+      complete: async (judge, { messages }) => {
+        asked.push([judge.id, messages[0].content[0].text]);
+        const answer = answers.shift();
+        if (answer instanceof Function) return answer();
+        if (answer instanceof Error) return { stopReason: "error", errorMessage: answer.message, content: [] };
+        return { stopReason: "stop", content: [{ type: "text", text: answer }] };
+      },
+    },
+  };
+  const settle = async (more = {}, text = "I ran the tests") => {
+    const result = await on.agent_before_settle({ outcome: "completed", entries: [], continue: false, context: { llmMessages: [{ role: "assistant", content: text }] }, ...more }, ctx);
+    return { goes: result?.continue ?? false, says: result?.entries?.at(-1)?.content ?? "", entries: result?.entries };
+  };
+  return { goal: (args) => command(args, ctx), settle, on, ctx, sent, notes, asked, ran, keys, status: () => status, waited: () => waited };
+}
+let s = session();
+// Without a goal nothing happens.
+assert.deepEqual(await s.settle(), { goes: false, says: "", entries: undefined });
+await s.goal("");
+assert.match(s.notes.at(-1), /no goal/i);
+
+// It starts at once, goes on with the reason, and ends when the goal is met.
+s = session(["NOT YET: two tests fail", "MET: all tests pass"]);
+await s.goal("all tests pass");
+assert.match(s.sent[0][0], /all tests pass/);
+assert.match(s.status(), /goal 0\/20/);
+let turn = await s.settle();
+assert.equal(turn.goes, true);
+assert.match(turn.says, /two tests fail[\s\S]*all tests pass/);
+assert.match(s.status(), /goal 1\/20/);
+await s.goal("");
+assert.match(s.notes.at(-1), /all tests pass[\s\S]*1 of 20[\s\S]*two tests fail/);
+turn = await s.settle();
+assert.equal(turn.goes, false);
+assert.match(turn.says, /goal met after 2 turns[\s\S]*all tests pass/i);
+assert.equal(s.status(), undefined);
+assert.equal((await s.settle()).entries, undefined);
+// The judge is the small model of the same provider, and sees the goal and the conversation.
+assert.equal(s.asked[0][0], haiku.id);
+assert.match(s.asked[0][1], /all tests pass[\s\S]*I ran the tests/);
+// A local conversation stays local.
+s = session(["MET: x"], local);
+await s.goal("x");
+await s.settle();
+assert.equal(s.asked[0][0], local.id);
+
+// What another extension adds at the same moment stays.
+s = session(["NOT YET: x"]);
+await s.goal("x");
+turn = await s.settle({ entries: [{ type: "custom", customType: "other" }] });
+assert.deepEqual(turn.entries.map((e) => e.type), ["custom", "custom_message"]);
+
+// It ends at the limit, also at one in words.
+s = session(["NOT YET: a", "NOT YET: b"]);
+await s.goal("x, stop after 2 turns");
+assert.equal((await s.settle()).goes, true);
+turn = await s.settle();
+assert.equal(turn.goes, false);
+assert.match(turn.says, /2 turns[\s\S]*b/);
+assert.equal(s.status(), undefined);
+
+// That limit isn't part of the goal: Pi and the judge would take it for something to do.
+for (const [text, goal, limit] of [["x, stop after 2 turns", "x", 2], ["Stop after 1 turn. All pass", "All pass", 1], ["x or stop after 5 turns.", "x", 5],
+  ["the game ends after 10 turns", "the game ends after 10 turns", 20]]) {
+  s = session(["MET: y"]);
+  await s.goal(text);
+  assert.equal(s.sent[0][0].split("\n")[0], `Goal: ${goal}`);
+  assert.match(s.status(), new RegExp(`/${limit}$`));
+  await s.settle();
+  assert.ok(s.asked[0][1].includes(`<goal>\n${goal}\n</goal>`));
+}
+
+// And when it can't be reached, when the judge fails or says something else, and after an error of the model.
+for (const [answer, says] of [["IMPOSSIBLE: needs a password", /needs a password/], [new Error("limit reached"), /limit reached/],
+  [() => { throw new Error("offline"); }, /offline/], ["Well, I think", /Well, I think/]]) {
+  s = session([answer]);
+  await s.goal("x");
+  turn = await s.settle();
+  assert.equal(turn.goes, false);
+  assert.match(turn.says, says);
+  assert.equal(s.status(), undefined);
+}
+s = session(["NOT YET: x"]);
+await s.goal("x");
+assert.equal((await s.settle({ outcome: "error" })).goes, false);
+assert.equal(s.asked.length, 0);
+assert.equal(s.status(), undefined);
+// Verdicts as models write them.
+for (const [answer, goes] of [["**MET**: x", false], ["Not yet - x", true], ["not met: x", true], ["\nNOT YET\nx", true]]) {
+  s = session([answer]);
+  await s.goal("x");
+  turn = await s.settle();
+  assert.equal(turn.goes, goes, answer);
+  assert.doesNotMatch(turn.says, /couldn't/i, answer);
+}
+
+// Escape ends it, `/goal clear` too, also while the judge is still busy. A new session starts without one.
+s = session();
+await s.goal("x");
+await s.on.agent_settled({ aborted: false }, s.ctx);
+assert.match(s.status(), /goal/);
+await s.on.agent_settled({ aborted: true }, s.ctx);
+assert.equal(s.status(), undefined);
+assert.match(s.notes.at(-1), /stopped/i);
+await s.on.agent_settled({ aborted: true }, s.ctx);
+assert.equal(s.notes.length, 1);
+s = session([async () => { await s.goal("clear"); return { stopReason: "stop", content: [{ type: "text", text: "NOT YET: x" }] }; }]);
+await s.goal("x");
+assert.equal((await s.settle()).goes, false);
+s = session();
+await s.goal("x");
+await s.on.session_start({}, s.ctx);
+assert.equal(s.status(), undefined);
+assert.equal((await s.settle()).goes, false);
+
+// Pi doesn't tell an extension about Escape at this moment, so a long check would go on.
+for (const stop of [(s) => s.keys.forEach((key) => assert.equal(key("\x1b"), undefined)), (s) => s.goal("clear")]) {
+  s = session();
+  await s.goal(`--check "exec sleep 20" x`);
+  const start = Date.now(), checking = s.settle();
+  assert.match(s.status(), /checking/);
+  s.keys.forEach((key) => key("a"));
+  setTimeout(stop, 300, s);
+  turn = await checking;
+  assert.ok(Date.now() - start < 5000, "the check went on");
+  assert.deepEqual([turn.goes, turn.entries, s.status(), s.keys.size], [false, undefined, undefined, 0]);
+  assert.match(s.notes.at(-1), /stopped/i);
+  assert.equal(s.notes.length, 1);
+}
+// `pi -p "/goal ..."` ends when the command does, so the command waits. In the terminal you can go on typing.
+for (const [mode, times] of [["print", 1], ["json", 1], ["tui", 0]]) {
+  s = session();
+  s.ctx.mode = mode;
+  await s.goal("x");
+  assert.equal(s.waited(), times, mode);
+}
+
+// Your next message is waiting: that one goes first.
+s = session(["MET: x"]);
+await s.goal("x");
+s.ctx.hasPendingMessages = () => true;
+assert.equal((await s.settle()).entries, undefined);
+assert.equal(s.asked.length, 0);
+// Given while Pi works, the goal waits for its turn.
+s = session();
+s.ctx.isIdle = () => false;
+await s.goal("x");
+assert.deepEqual(s.sent[0][1], { deliverAs: "followUp" });
+
+// A check has to succeed first. Until then the judge isn't asked, and Pi sees the end of the output.
+s = session(["MET: x"]);
+await s.goal(`--check "echo broken; exit 3" the build works`);
+turn = await s.settle();
+assert.equal(turn.goes, true);
+assert.match(turn.says, /echo broken; exit 3[\s\S]*3[\s\S]*broken/);
+assert.equal(s.asked.length, 0);
+assert.match(s.sent[0][0], /the build works[\s\S]*echo broken; exit 3/);
+s = session(["NOT YET: no docs"]);
+await s.goal(`the build works --check 'test "a" = a'`);
+turn = await s.settle();
+assert.deepEqual(s.ran, ['test "a" = a']);
+assert.equal(turn.goes, true);
+assert.match(turn.says, /no docs/);
+// Only a check: then its result is all that counts.
+s = session();
+await s.goal(`--check "true"`);
+turn = await s.settle();
+assert.match(turn.says, /goal met after 1 turn:/i);
+assert.equal(s.asked.length, 0);
+// Without quotes it isn't clear where the command ends.
+s = session();
+await s.goal("--check npm test all pass");
+assert.match(s.notes.at(-1), /quotes/);
+assert.equal(s.sent.length, 0);
+assert.equal(s.status(), undefined);
+JS
+  "$node" "$d/test.mjs"
+}
+check "/goal goes on until the goal is met, and always ends" pi_reaches_goals
 # The last matching rule wins, so "*" comes first.
 pi_has_rules() {
-  jq -e '.permission.bash as $bash | ["rm -rf*", "sudo rm*", "git clean -f*", "git reset --hard*", "git push --force*", "dropdb*"]
-    | all($bash[.] == "deny") and $bash["docker *"] == "ask"' pi-permissions.json &&
-    jq -e '.permission | all(.bash, .path, .external_directory; keys_unsorted[0] == "*")' \
-      pi-permissions.json &&
-    jq -e '.permission.external_directory | [.["/opt/claude-plugins/*", "/opt/pi-plugins/*"]] | all(. == "allow")' \
-      pi-permissions.json &&
-    jq -e '.permission.external_directory["*"] == "ask"' \
-      pi-permissions.json
+  jq -e '.permission | all(.bash, .path, .external_directory; keys_unsorted[0] == "*" and .["*"] == "allow")' pi-permissions.json || return 1
+  cat >"$tmp/rules.mjs" <<'JS'
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const rules = Object.entries(JSON.parse(readFileSync("pi-permissions.json", "utf8")).permission.bash).map(([pattern, action]) => {
+  // As pi-permission-system does: * is any text, and a space and * at the end can be missing.
+  const text = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/ \.\*$/, "( .*)?");
+  return [new RegExp(`^${text}$`, "s"), action];
+});
+const answer = (command) => rules.findLast(([pattern]) => pattern.test(command))[1];
+// The first ones are the commands of which pi-start.sh switches off the rule in cc-safety-net: nothing else stops them.
+for (const command of [
+  "git reset --hard", "git reset HEAD~1 --hard", "git reset --merge", "git clean -fd", "git push --force origin main", "git push origin main -f",
+  "git push --delete origin old", "git push --mirror origin", "git branch -D old", "git checkout --force main", "git checkout main -f",
+  "git switch --force main", "git switch --discard-changes main", "git restore src/app.ts", "git restore --worktree a", "git rm -rf .",
+  "git stash drop", "git stash clear", "git tag --delete v1", "git tag -d v1", "git merge --abort", "git rebase --abort", "git reflog delete HEAD@{1}",
+  "git worktree remove --force ../f", "rm -rf .", "rm -rf ../outside", "rm build -rf", "find . -delete", "shred -u a",
+  // Written in another way.
+  "git -C ../x reset --hard", "git  reset  --hard", "git \\\n reset --hard", "/usr/bin/git reset --hard", "git restore --staged --worktree a",
+  "git restore --staged -SW a", "/bin/rm -rf x", "\\rm -rf x", "if true; then git clean -fd; fi", "if true; then\n  rm -rf x\nfi", "git push origin +main",
+  "docker system prune", "docker rm x", "docker volume rm x", "docker compose down -v", "dropdb x",
+]) assert.equal(answer(command), "ask", command);
+for (const command of [
+  "git status", "git commit -m 'feat: clean up the reset button'", "git checkout main", "git checkout -b feature/x main", "git push -u origin my-feature",
+  "git push origin feat/force-x", "git restore --staged a", "git rm --cached a", "git reset HEAD a", "git stash pop", "git merge main", "git branch new-delta",
+  "git worktree remove ../x", "rm a.txt", "find . -name x", "docker ps", "docker run --rm alpine true", "docker compose up -d", "npm test",
+]) assert.equal(answer(command), "allow", command);
+JS
+  "$node" "$tmp/rules.mjs"
 }
-check "Pi has the blocked commands" pi_has_rules
+check "Pi asks before destructive commands, and only then" pi_has_rules
 
 if ((failures)); then
   echo "$failures check(s) failed"

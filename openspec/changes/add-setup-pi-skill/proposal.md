@@ -13,7 +13,7 @@ and leaves the choices to them.
   waits for a yes, installs and offers a check.
 - `install_pi.sh` puts everything in one folder, `~/projects/pi`, and links the `pi` command. With `--prepare` it places
   the files without downloading, so that lists and settings can be changed first.
-- `pi.sh` starts Pi in a bubblewrap sandbox that shows it only the project and follows the file rules the project has for
+- `pi.sh` starts Pi in a bubblewrap sandbox where it changes only the project, reads the ones next to it, and follows the file rules the project has for
   Claude Code. `pi check` tries from inside what must be hidden and what must work.
 - `config.conf`, git-ignored, holds the models, tokens and addresses of that machine.
 - Extensions for Pi: local Ollama models, the project's Claude Code skills, guards for helper agents, a status line, and

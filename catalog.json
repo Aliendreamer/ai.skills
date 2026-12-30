@@ -799,7 +799,7 @@
     {
       "id": "setup-pi",
       "type": "skill",
-      "description": "Use when installing, changing, checking or removing the Pi coding agent (pi.dev) on a Linux or WSL2 machine: sets it up in ~/projects/pi inside a bubblewrap sandbox that shows Pi only the project it starts in, with Claude or local Ollama models, plugins, MCP servers and files to hide. Asks what to set up, explains each step before doing it, and offers the checks. Trigger terms - setup pi, install pi, pi coding agent, pi sandbox, pi check, pi plugins, pi-hidden, pi config.conf.",
+      "description": "Use when installing, changing, checking or removing the Pi coding agent (pi.dev) on a Linux or WSL2 machine: sets it up in ~/projects/pi inside a bubblewrap sandbox where Pi can change only the project it starts in and read the ones next to it, with Claude or local Ollama models, plugins, MCP servers and files to hide. Asks what to set up, explains each step before doing it, and offers the checks. Trigger terms - setup pi, install pi, pi coding agent, pi sandbox, pi check, pi plugins, pi-hidden, pi config.conf.",
       "tags": [
         "pi",
         "coding-agent",
