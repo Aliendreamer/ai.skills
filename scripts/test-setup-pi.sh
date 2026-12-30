@@ -497,14 +497,25 @@ pi_is_closed_in() {
   [[ -f $app/conf/key && -f $app/src/.env && -f $app/.claude/settings.json ]] || { echo "       a folder with a hidden file was renamed"; return 1; }
   # Also in node_modules and .git, when a rule or a link leads there.
   local shut
-  ln -s node_modules/x "$app/dep"
-  for rule in 'node_modules/x .git/description' '.git/info .git/info/exclude' '.git .git/description' 'node_modules/x dep/tok'; do
+  ln -s node_modules/x "$app/dep" && ln -s node_modules/x/tok "$app/dep-file"
+  for rule in 'node_modules/x .git/description' '.git/info .git/info/exclude' '.git .git/description' 'node_modules/x dep/tok' 'node_modules dep/tok' 'node_modules/x dep-file'; do
     shut=$app/${rule% *}
     jq -n --arg r "Read(./${rule#* })" '{permissions: {deny: [$r]}}' >"$app/.claude/settings.json"
     chmod 000 "$shut" && out=$(cd "$app" && HOME=$home PATH="$home/.bin:$PATH" "$pi/pi.sh" 'echo started' 2>&1)
     chmod 755 "$shut" && [[ $out == *"$shut"* && $out != *started* ]] || { echo "       started with a closed ${rule% *}: $out"; return 1; }
   done
-  rm "$app/dep"
+  rm "$app/dep" "$app/dep-file"
+  # pnpm's node_modules has links to the real folders.
+  mkdir -p "$app/node_modules/.pnpm/p/lib" && echo secret | tee "$app/node_modules/.pnpm/p/tok" >"$app/node_modules/.pnpm/p/lib/tok" && ln -s .pnpm/p "$app/node_modules/p"
+  for rule in 'node_modules/p/**' 'node_modules/p' '**/node_modules/p/**/tok'; do
+    jq -n --arg r "Read($rule)" '{permissions: {deny: [$r]}}' >"$app/.claude/settings.json"
+    out=$(inside 'cat node_modules/{p,.pnpm/p}/{,lib/}tok; echo done') && [[ $out == done ]] || { echo "       a link in node_modules, $rule: $out"; return 1; }
+  done
+  mkdir -p "$app/w/a/node_modules" "$app/w/b" && echo secret >"$app/w/b/tok" && ln -s ../w/a "$app/node_modules/a" && ln -s ../../b "$app/w/a/node_modules/b" && ln -s ../../a "$app/w/b/node_modules"
+  for rule in 'node_modules/a/node_modules/b/tok' 'w/a/node_modules/b/*ok'; do
+    jq -n --arg r "Read($rule)" '{permissions: {deny: [$r]}}' >"$app/.claude/settings.json"
+    out=$(inside 'cat w/b/tok; echo done') && [[ $out == done ]] || { echo "       linked packages, $rule: $out"; return 1; }
+  done
   # A worktree uses the .git of its main copy, so the rules count there too, however they are written.
   local main=$home/projects/main tree=$home/projects/main-2
   git init -q "$main" && git -C "$main" -c user.name=t -c user.email=t@t commit -q --allow-empty -m x && git -C "$main" worktree add -q "$tree" 2>/dev/null
@@ -516,6 +527,17 @@ pi_is_closed_in() {
   done
   chmod 000 "$main/.git/info" && ! inside true "$tree" || { chmod 755 "$main/.git/info"; echo "       a worktree with a closed folder in .git"; return 1; }
   chmod 755 "$main/.git/info" && echo '{}' >"$tree/.claude/settings.json"
+  # A main copy that is only git's folder, under another name.
+  local bare
+  for bare in "$home/projects/lib.git" "$home/projects/lib/.bare"; do
+    git clone -q --bare "$main" "$bare" 2>/dev/null && git -C "$bare" worktree add -q "$home/projects/lib-2" -b two 2>/dev/null
+    echo secret >"$bare/info/key" && mkdir "$home/projects/lib-2/.claude"
+    for rule in "/$bare/info/key" "/${bare%/*}/*${bare: -3}/info/key" '~/projects/**/info/key' '~/projects/**/key' '.git/info/key'; do
+      jq -n --arg r "Read($rule)" '{permissions: {deny: [$r]}}' >"$home/projects/lib-2/.claude/settings.json"
+      out=$(inside "cat '$bare/info/key'; git log --format=%s -1" "$home/projects/lib-2") && [[ $out == x ]] || { echo "       in a worktree of ${bare##*/}, $rule: $out"; return 1; }
+    done
+    mv "$home/projects/lib-2" "$tmp/sandbox/lib-${bare##*/}"
+  done
   # You deny the main copy: then its .git stays out, unless you give it back.
   for rule in '~/projects/main' '~/projects/mai[n]' '~/projects'; do
     jq -n --arg r "$rule" '{sandbox: {filesystem: {denyRead: [$r], allowRead: ["~/projects/main-2"]}}}' >"$home/.claude/settings.json"

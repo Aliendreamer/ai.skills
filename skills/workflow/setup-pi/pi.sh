@@ -274,36 +274,59 @@ fi
 if [[ $common ]]; then
   for found in "${both[@]}"; do
     [[ $found == */* ]] || continue # -o and -path
-    # As it is written, if it names .git or this folder. And .git/x of the project is x in here.
-    [[ $found == */.git/* || $found == "$common"/* ]] && inside+=(-o -path "$found")
+    # As it is written, if it names .git or this folder. One that isn't called .git is a folder like any other, so there
+    # every rule counts. And .git/x of the project is x in here.
+    [[ $found == */.git/* || $found == "$common"/* || $common != */.git ]] && inside+=(-o -path "$found")
     [[ $found == */.git/* && $(find "$project" -maxdepth 0 -path "${found%%/.git/*}") ]] &&
       inside+=(-o -path "$(literal "$common")/${found#*/.git/}")
   done
 fi
 
-# Links to folders in the project: a rule can name a file through one, which find doesn't follow by itself.
-links=()
-((${#both[@]})) && while IFS= read -r -d '' link; do
-  [[ $(realpath -m "$link")/ == "$project"/* ]] && links+=("$link")
-done < <(find "$project" \( -name node_modules -o -name .git -o -path "$here" \) -prune -o -type l -xtype d -print0 2>/dev/null)
-# The search for settings above found no closed folder of yours, but it doesn't look in node_modules and .git.
-if ((${#named[@]} + ${#links[@]} + ${#inside[@]})); then
+# The search for settings above found no closed folder of yours, but it doesn't look in node_modules and .git. A rule gets
+# there by name, or through any link: where one leads can't be seen if the folder is closed.
+if ((${#both[@]})) && { ((${#named[@]} + ${#inside[@]})) ||
+  [[ $(find "$project" \( -name node_modules -o -name .git -o -path "$here" \) -prune -o -type l -print -quit 2>/dev/null) ]]; }; then
   shut=$(find "$project" ${common:+"$common"} -path "$here" -prune -o -type d -uid "$UID" ! -perm -u+rx -print -quit 2>/dev/null)
   [[ ! $shut ]] || { echo "pi: can't look for hidden files in $shut. Make it readable: chmod u+rx" >&2; exit 1; }
 fi
 
 # One search for all the rules, for the files that are there now. A second one for rules about node_modules and .git.
 hidden=()
-((${#match[@]})) && mapfile -d '' hidden < <(find "$project" \( -name node_modules -o -name .git -o -path "$here" \) -prune -o \
-  ! -type d \( "${match[@]:1}" \) -print0 2>/dev/null)
-((${#named[@]})) && mapfile -d '' -O "${#hidden[@]}" hidden < <(find "$project" -path "$here" -prune -o \
-  ! -type d \( "${named[@]:1}" \) -print0 2>/dev/null)
-((${#inside[@]})) && mapfile -d '' -O "${#hidden[@]}" hidden < <(find "$common" ! -type d \( "${inside[@]:1}" \) -print0 2>/dev/null)
-((${#links[@]})) && mapfile -d '' -O "${#hidden[@]}" hidden < <(find -L "${links[@]}" \( -name node_modules -o -name .git \) -prune -o \
-  ! -type d \( "${both[@]:1}" \) -print0 2>/dev/null)
+search() { mapfile -d '' -O "${#hidden[@]}" hidden < <(find "$@" -print0 2>/dev/null); }
+((${#match[@]})) && search "$project" \( -name node_modules -o -name .git -o -path "$here" \) -prune -o ! -type d \( "${match[@]:1}" \)
+((${#named[@]})) && search "$project" -path "$here" -prune -o ! -type d \( "${named[@]:1}" \)
+((${#inside[@]})) && search "$common" ! -type d \( "${inside[@]:1}" \)
+# These don't follow links to folders. A rule without wildcards is a path, so just look, whatever links are in it.
+for found in "${both[@]}"; do
+  [[ $found == */* && ${found//\\[][*?\\]/} != *[][*?\\]* ]] || continue
+  # shellcheck disable=SC2001 # needs the character after it
+  found=$(sed 's/\\\(.\)/\1/g' <<<"$found")
+  [[ ! -e $found ]] || hidden+=("$found")
+done
+# For the others, search behind the links that stay in the project. In node_modules (pnpm's has many) only for the rules
+# that name it, and not in the node_modules of what is linked there: links go round in circles.
+linked() { # which rules, arguments for find: sets links
+  local -n rules_for=$1
+  local all=() targets=() n
+  links=()
+  ((${#rules_for[@]})) || return 0
+  mapfile -d '' all < <(find "$project" "${@:2}" -type l -xtype d -print0 2>/dev/null)
+  ((${#all[@]})) || return 0
+  mapfile -d '' targets < <(printf '%s\0' "${all[@]}" | xargs -0 realpath -zm --)
+  for ((n = 0; n < ${#all[@]}; n++)); do
+    [[ ${targets[n]}/ == "$project"/* || ($common && ${targets[n]}/ == "$common"/*) ]] && links+=("${all[n]}")
+  done
+  return 0
+}
+linked match \( -name node_modules -o -name .git -o -path "$here" \) -prune -o
+((${#links[@]})) && search -L "${links[@]}" \( -name node_modules -o -name .git \) -prune -o ! -type d \( "${match[@]:1}" \)
+linked named -path "$here" -prune -o
+((${#links[@]})) && search -L "${links[@]}" -path '*/node_modules/*/node_modules' -prune -o ! -type d \( "${named[@]:1}" \)
 for file in "${hidden[@]}"; do # a link to a folder: what is in there
   [[ -d $file ]] && mapfile -d '' -O "${#hidden[@]}" hidden < <(find -L "$file" ! -type d -print0 2>/dev/null)
 done
+# Every file once, by its real path.
+((${#hidden[@]})) && mapfile -d '' hidden < <(printf '%s\0' "${hidden[@]}" | xargs -0 realpath -zm -- | sort -zu)
 if ((${#hidden[@]} > 2000)); then # each one takes time, and bubblewrap has a limit
   echo "pi: the rules hide ${#hidden[@]} files, too many to start with. Make them narrower. The first: ${hidden[0]}" >&2
   exit 1
@@ -376,7 +399,6 @@ for file in "${settings[@]}"; do [[ -f $file && $file == "$project"/* ]] && keep
 [[ $here == "$project"/* ]] && keep "$here"
 [[ $here == "$project"/* || $here != "$HOME"/* ]] && args+=(--ro-bind /dev/null "$config") # the Claude token
 for file in "${hidden[@]}"; do
-  file=$(realpath -m "$file")
   [[ $file == "$project"/* || ($common && $file == "$common"/*) ]] || continue
   [[ $file != "$here"/* && -e $file && ! -d $file && -z ${seen[$file]:-} ]] || continue
   seen[$file]=1

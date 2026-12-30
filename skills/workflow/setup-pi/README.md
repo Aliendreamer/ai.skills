@@ -119,6 +119,9 @@ project, and of every project in it or around it. Your own
 - A rule counts in `node_modules` and `.git` only if it names that folder, such as
   `Read(.git/config)`. One for all of `node_modules` or `.git` isn't applied,
   because builds and git need them: `pi` says so when it starts.
+- Rules follow links to folders. One gap: a rule with a wildcard doesn't look in
+  the `node_modules` of a package that is itself linked in `node_modules`. Write
+  such a path without wildcards.
 - A git worktree uses the `.git` of its main copy, so rules about `.git` count
   there too. If a rule hides the main copy, git doesn't work in the worktree, and
   `pi` says so. To allow it, give that `.git` back with `allowRead` in your own
