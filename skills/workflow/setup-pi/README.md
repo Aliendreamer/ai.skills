@@ -124,7 +124,11 @@ cd ../<project>-2 && pi
   lets Pi finish its answer.
 - `/goal` alone shows the goal, the turns and what was missing last time. The line
   at the bottom shows `goal 3/20`.
-- Pi still asks before destructive commands, and waits for you there.
+- A command that needs your approval doesn't stop a goal. Pi skips it, goes on with
+  the rest, and you get the list at the end. Then say which ones to run: outside a
+  goal, Pi asks you as always. What a helper agent wanted to run is refused too, but
+  isn't in the list. Only destructive tools of an MCP server with
+  `approveTools`, such as Langfuse, still wait for you.
 - A goal is not saved: it is gone when you close Pi or start another session.
 
 ## What Pi can reach

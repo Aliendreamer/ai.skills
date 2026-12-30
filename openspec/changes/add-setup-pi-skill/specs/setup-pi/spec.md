@@ -266,7 +266,22 @@ of turns (20, or the number in "stop after N turns"), on an error, on Escape and
 #### Scenario: A check that fails
 
 - **WHEN** the goal has `--check "npm test"` and that command fails
-- **THEN** Pi goes on with the end of its output, and the model isn't asked
+- **THEN** Pi goes on with the end of its output, and the goal isn't met whatever the model says
+
+#### Scenario: A check that can't succeed
+
+- **WHEN** the check fails for the second time, or a command waits for approval, and the model says that Pi can't get there
+- **THEN** the goal ends with that reason, and doesn't use up its turns
+
+#### Scenario: A command that needs approval
+
+- **WHEN** Pi wants to run `rm -rf build` during a goal
+- **THEN** it isn't run and nobody is asked, Pi is told to go on with the rest, and the message at the end of the goal lists it
+
+#### Scenario: The same command after the goal
+
+- **WHEN** the user then tells Pi to run it
+- **THEN** Pi asks for approval
 
 #### Scenario: Escape during a long check
 

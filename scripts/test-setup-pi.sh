@@ -895,15 +895,27 @@ pi_reaches_goals() {
   cat >"$d/test.mjs" <<'JS'
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import extension from "./pi-goal.ts";
 const haiku = { provider: "claude-cli", id: "claude-haiku-5-5" }, sonnet = { provider: "claude-cli", id: "claude-sonnet-5-6" };
 const local = { provider: "ollama", id: "a-64k" };
+// The service of pi-permission-system for this session. Its rules name the link: without that it decides nothing.
+const links = {};
+globalThis[Symbol.for("@gotgenes/pi-permission-system:session-services")] = new Map([["s1", {
+  registerAuthorizer: (name, link) => (assert.ok(!links[name], "registered twice"), (links[name] = link), () => delete links[name]),
+}]]);
+const rules = JSON.parse(readFileSync(process.argv[2], "utf8"));
+// A command that Pi has to ask about, as the plugin describes it: `command` is only the first part that asks.
+const ask = (command, part = command) => links[rules.authorizerChain[0]]({ toolName: "bash", command: part,
+  payload: { request: { value: part }, evidence: part === command ? [] : [{ label: "full command", text: command }] } });
 // A session with a judge that gives these answers, one after the other.
 function session(answers = [], model = sonnet) {
   const on = {}, sent = [], notes = [], asked = [], ran = [];
   const keys = new Set(); // who listens to the keyboard
-  let command, status, busy = false, waited = 0;
+  let command, status, busy = false, waited = 0, ready;
+  delete links.goal;
   extension({
+    events: { on: (event, handler) => (assert.equal(event, "permissions:ready"), (ready = handler)) },
     on: (event, handler) => (on[event] = handler),
     registerCommand: (name, options) => (assert.equal(name, "goal"), (command = options.handler)),
     sendUserMessage: (text, options) => (sent.push([text, options]), setTimeout(() => (busy = true), 250)),
@@ -935,6 +947,9 @@ function session(answers = [], model = sonnet) {
       },
     },
   };
+  ready({ sessionId: null });
+  ready({ sessionId: "s1" });
+  ready({ sessionId: "s1" }); // it comes more than once
   const settle = async (more = {}, text = "I ran the tests") => {
     const result = await on.agent_before_settle({ outcome: "completed", entries: [], continue: false, context: { llmMessages: [{ role: "assistant", content: text }] }, ...more }, ctx);
     return { goes: result?.continue ?? false, says: result?.entries?.at(-1)?.content ?? "", entries: result?.entries };
@@ -1095,6 +1110,56 @@ await s.goal(`--check "true"`);
 turn = await s.settle();
 assert.match(turn.says, /goal met after 1 turn:/i);
 assert.equal(s.asked.length, 0);
+// During a goal nobody may be there to approve a command: it waits until the end, and Pi goes on. Else you are asked.
+s = session(["NOT YET: x", "MET: y"]);
+assert.deepEqual(await ask("rm -rf a"), { kind: "defer" });
+await s.goal("x");
+let verdict = await ask("cd a && rm -rf b", "rm -rf b");
+assert.equal(verdict.kind, "deny");
+assert.match(verdict.reason, /approval[\s\S]*go on/i);
+await ask("cd a && rm -rf b", "rm -rf b");
+await ask("git reset --hard");
+turn = await s.settle();
+assert.equal(turn.goes, true);
+assert.match(s.asked[0][1], /approval[\s\S]*cd a && rm -rf b\ngit reset --hard/); // the judge knows what can't be done
+await s.goal("");
+assert.match(s.notes.at(-1), /approval[\s\S]*cd a && rm -rf b\ngit reset --hard/);
+turn = await s.settle();
+assert.match(turn.says, /goal met[\s\S]*approval[\s\S]*cd a && rm -rf b\ngit reset --hard/i);
+assert.equal(turn.says.split("rm -rf b").length, 2, "listed twice");
+assert.deepEqual(await ask("rm -rf a"), { kind: "defer" });
+// The list isn't lost when you stop the goal or give another one, and the next goal starts with an empty one.
+for (const stop of ["clear", "another"]) {
+  s = session(["MET: y"]);
+  await s.goal("x");
+  await ask("rm -rf a");
+  await s.goal(stop);
+  assert.match(s.notes.at(-1), /stopped[\s\S]*rm -rf a/i);
+}
+assert.doesNotMatch((await s.settle()).says, /approval/);
+assert.doesNotMatch(s.asked[0][1], /rm -rf a/);
+// A check that needs such a command never succeeds: then the judge can end the goal, but not call it met.
+for (const [answer, goes] of [["IMPOSSIBLE: only you can approve it", false], ["NOT YET: x", true], ["MET: x", true]]) {
+  s = session([answer]);
+  await s.goal(`--check "echo broken; exit 3"`);
+  await ask("rm -rf a");
+  turn = await s.settle();
+  assert.equal(turn.goes, goes, answer);
+  assert.match(turn.says, goes ? /broken/ : /only you can approve it[\s\S]*rm -rf a/);
+  assert.match(s.asked[0][1], /exit 3[\s\S]*broken/);
+}
+// It can also be hopeless without such a list, when you denied the command before the goal. So from the second time on.
+s = session(["NOT YET: x", "IMPOSSIBLE: you denied it"]);
+await s.goal(`--check "exit 3"`);
+assert.equal((await s.settle()).goes, true);
+assert.equal(s.asked.length, 0);
+assert.equal((await s.settle()).goes, true);
+turn = await s.settle();
+assert.equal(turn.goes, false);
+assert.match(turn.says, /you denied it/);
+s.on.session_shutdown();
+assert.deepEqual(links, {});
+
 // Without quotes it isn't clear where the command ends.
 s = session();
 await s.goal("--check npm test all pass");
@@ -1102,7 +1167,7 @@ assert.match(s.notes.at(-1), /quotes/);
 assert.equal(s.sent.length, 0);
 assert.equal(s.status(), undefined);
 JS
-  "$node" "$d/test.mjs"
+  "$node" "$d/test.mjs" pi-permissions.json
 }
 check "/goal goes on until the goal is met, and always ends" pi_reaches_goals
 # The last matching rule wins, so "*" comes first.
