@@ -1,3 +1,14 @@
+## 1.8.0 (2026-12-30)
+
+### 🚀 Features
+
+- **skills:** add /goal to setup-pi, show it the other projects, ask less ([e8df2e6](https://github.com/Aliendreamer/ai.skills/commit/e8df2e6))
+- **skills:** don't stop a setup-pi goal at commands that need approval ([35ee66f](https://github.com/Aliendreamer/ai.skills/commit/35ee66f))
+
+### ❤️ Thank You
+
+- Aliendreamer @Aliendreamer
+
 ## 1.7.0 (2026-12-30)
 
 ### 🚀 Features
